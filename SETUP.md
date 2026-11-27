@@ -37,10 +37,11 @@ session only lets us create the Pages project locally.
 
 ### 4. Auth0
 
-Create a new tenant for Relentless Groove, then a **Machine-to-Machine**
-application with the Auth0 Management API scopes listed in
-[`.env.auth0.local.example`](./.env.auth0.local.example). Put its domain, client
-id and client secret in `.env.auth0.local`:
+Create a new tenant for Relentless Groove (if your Auth0 plan will not create a
+second tenant, we can use a new application and API in the existing tenant
+instead), then a **Machine-to-Machine** application with the Auth0 Management API
+scopes listed in [`.env.auth0.local.example`](./.env.auth0.local.example). Put
+its domain, client id and client secret in `.env.auth0.local`:
 
 ```sh
 cp .env.auth0.local.example .env.auth0.local
