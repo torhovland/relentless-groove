@@ -19,6 +19,11 @@ out/
 .vite/
 *.tsbuildinfo
 
+# Test output
+coverage/
+test-results/
+playwright-report/
+
 # Logs
 *.log
 logs/
