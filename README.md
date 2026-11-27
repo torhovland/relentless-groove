@@ -195,17 +195,21 @@ scripts/agent.sh sql "DELETE FROM users WHERE id = 1;" --write
 The deploy pipeline is `.github/workflows/deploy.yml`. It runs after a successful
 CI run on `main` and deploys the commit CI verified; a manual dispatch may only
 run from `main` on a commit with a successful CI run. Production has no
-approval gate: a green `main` goes out automatically.
+approval gate: a green `main` goes out automatically. Until the `GCP_PROJECT`
+repository variable is set, the deploy jobs are skipped, so CI stays green while
+the accounts are being prepared.
 
 Configure these once.
 
 ### 1. Google Cloud
 
 Create a project and the resources the pipeline uses. Replace `relentless-groove`
-with a globally unique project id if that one is taken.
+with a globally unique project id if that one is taken. The project needs a
+billing account for Cloud Run; link it before enabling the services.
 
 ```sh
 gcloud projects create relentless-groove --name="Relentless Groove"
+gcloud billing projects link relentless-groove --billing-account=<BILLING_ACCOUNT_ID>
 gcloud config set project relentless-groove
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
