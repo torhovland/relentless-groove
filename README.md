@@ -192,6 +192,8 @@ scripts/agent.sh sql "DELETE FROM users WHERE id = 1;" --write
 
 ## Deployment runbook (one-time setup)
 
+For the short interactive checklist, see [`SETUP.md`](./SETUP.md).
+
 The deploy pipeline is `.github/workflows/deploy.yml`. It runs after a successful
 CI run on `main` and deploys the commit CI verified; a manual dispatch may only
 run from `main` on a commit with a successful CI run. Production has no
