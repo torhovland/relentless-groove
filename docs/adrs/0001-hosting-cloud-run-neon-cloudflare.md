@@ -60,7 +60,7 @@ entire first paint wait for a container boot.
 | Cloud Run (API)                                                               | ~$0 (always-free tier, scale-to-zero)               |
 | Neon (Postgres)                                                               | $0 (free tier)                                      |
 | Cloudflare Pages                                                              | $0 (free tier)                                      |
-| Auth0                                                                         | $0 (free plan; custom social connections to verify) |
+| Auth0                                                                         | $0 (free plan; Google and Apple social connections) |
 | Sentry                                                                        | $0 (Developer plan)                                 |
 | The only metered item is Cloud Run egress beyond the free allowance, which is |
 | ~$0 at low traffic.                                                           |
@@ -91,21 +91,18 @@ service without changing the application code.
 
 - `AGENTS.md` — Hosting, Database, Observability, Auth sections.
 - `scripts/` — documented agent-access scripts (`agent.sh`).
-- `.github/workflows/deploy.yml` — test/production deploy pipeline.
+- `.github/workflows/deploy.yml` — production deploy pipeline.
 
 ## Deployment details
 
-- GCP project: `relentless-groove`.
-- Neon DB region: AWS `us-east-2` (Ohio), the network-closest AWS region to
-  GCP `us-central1` (Iowa), minimizing DB round-trip latency.
-- Neon project: `round-thunder-33526865`, with two branches — `production`
-  and `test` — both in `us-east-2`. Each exposes a pooled (`DATABASE_URL`,
-  runtime) and an unpooled (`DATABASE_URL_UNPOOLED`, migrations) connection
-  string. The app reads `DATABASE_URL` at runtime; `drizzle.config.ts` reads
-  `DATABASE_URL_UNPOOLED` for migrations.
-- Migrations run automatically in CI (before each Cloud Run deploy) against
-  the unpooled URL, so deploys self-migrate.
-- Container registry: Google Artifact Registry. The API image is pushed to
-  `us-central1-docker.pkg.dev/relentless-groove/<repo>/relentless-groove-api:<sha>`.
-- CI/CD: GitHub Actions — test deploys automatically on `main`; production
-  requires a manual `workflow_dispatch` against the `production` environment.
+- GCP project: created for Relentless Groove at setup, with the Artifact
+  Registry repository `relentless-groove` in `us-central1`.
+- Neon: one `production` branch, reached through a pooled URL at runtime and a
+  direct URL for migrations.
+- Migrations run automatically in the deploy pipeline against the unpooled
+  URL, so a deploy self-migrates before the API revision starts.
+- Container registry: the API image is pushed to
+  `us-central1-docker.pkg.dev/<project>/relentless-groove/relentless-groove-api:<sha>`.
+- CI/CD: GitHub Actions. A green CI run on `main` deploys automatically; there
+  is no approval gate. A manual dispatch may only deploy a commit CI has
+  verified on `main`.
