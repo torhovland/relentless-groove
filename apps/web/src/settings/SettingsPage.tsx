@@ -13,25 +13,30 @@ import { formatNow, resolveTimeZone } from "../timeZone";
 import { usePropDraft } from "../usePropDraft";
 
 /** Every zone the runtime knows, with a short fallback for older browsers. */
-function timeZones(): string[] {
+function timeZones(current?: string | null): string[] {
   const supported = (
     Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
   ).supportedValuesOf;
   const zones = supported?.("timeZone");
-  return zones && zones.length > 0
-    ? zones
-    : [
-        "UTC",
-        "Europe/Oslo",
-        "Europe/London",
-        "Europe/Berlin",
-        "America/New_York",
-        "America/Chicago",
-        "America/Denver",
-        "America/Los_Angeles",
-        "Asia/Tokyo",
-        "Australia/Sydney",
-      ];
+  const list =
+    zones && zones.length > 0
+      ? zones
+      : [
+          "UTC",
+          "Europe/Oslo",
+          "Europe/London",
+          "Europe/Berlin",
+          "America/New_York",
+          "America/Chicago",
+          "America/Denver",
+          "America/Los_Angeles",
+          "Asia/Tokyo",
+          "Australia/Sydney",
+        ];
+  const withUtc = list.includes("UTC") ? list : ["UTC", ...list];
+  return current && !withUtc.includes(current)
+    ? [current, ...withUtc]
+    : withUtc;
 }
 
 /** The account, its time zone, installation and deletion. */
@@ -117,7 +122,7 @@ export function SettingsPage() {
             }}
           >
             <option value="">Use the device&apos;s time zone</option>
-            {timeZones().map((entry) => (
+            {timeZones(user.timezone).map((entry) => (
               <option key={entry} value={entry}>
                 {entry}
               </option>
