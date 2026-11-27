@@ -1,0 +1,23 @@
+import * as Sentry from "@sentry/react";
+import { SessionExpiredError } from "./auth";
+import { ApiError } from "./fetchJson";
+
+// Expected outcomes of user actions (bad credentials, a rate-limited provider,
+// an expired session the user must re-create) are not reported; 5xx responses
+// and unexpected errors are.
+function isExpected(error: unknown): boolean {
+  return (
+    (error instanceof ApiError && error.status < 500) ||
+    error instanceof SessionExpiredError
+  );
+}
+
+// Reports a caught error to Sentry and returns a user-facing message for it.
+// Centralized so application-caught errors reach Sentry instead of being
+// silently swallowed by local UI state handling.
+export function reportError(error: unknown): string {
+  if (!isExpected(error)) {
+    Sentry.captureException(error);
+  }
+  return error instanceof Error ? error.message : String(error);
+}

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">Relentless Groove</title>
+  <defs>
+    <linearGradient id="logo-gradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E4FF4F" />
+      <stop offset="100%" stop-color="#5CFF9A" />
+    </linearGradient>
+    <marker id="logo-arrow" viewBox="0 0 24 24" refX="12" refY="12" markerWidth="15" markerHeight="15" orient="auto-start-reverse">
+      <path d="M3 3 L21 12 L3 21 L8 12 Z" fill="#E4FF4F" />
+    </marker>
+  </defs>
+  <!-- A nearly closed groove: the loop that keeps going. -->
+  <path
+    d="M 334 116 A 172 172 0 1 1 148 132"
+    fill="none"
+    stroke="url(#logo-gradient)"
+    stroke-width="52"
+    stroke-linecap="round"
+    marker-end="url(#logo-arrow)"
+  />
+  <!-- The completion inside the loop. -->
+  <path
+    d="M 184 260 L 238 314 L 332 204"
+    fill="none"
+    stroke="url(#logo-gradient)"
+    stroke-width="44"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

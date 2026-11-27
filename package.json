@@ -1,0 +1,48 @@
+{
+  "name": "relentless-groove",
+  "private": true,
+  "version": "0.1.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "overrides": {
+    "sentry": "^0.50.0"
+  },
+  "scripts": {
+    "dev": "bun run db:migrate && bun run --parallel dev:web dev:api",
+    "dev:web": "bun run --filter @relentless-groove/web dev",
+    "dev:api": "bun run --filter @relentless-groove/api dev",
+    "build": "bun run --filter '*' build",
+    "typecheck": "tsc -p tsconfig.scripts.json && bun run --filter '*' typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "test": "bun test scripts eslint-rules && bun run --filter '*' test",
+    "test:coverage": "bun run scripts/coverage.ts",
+    "test:integration": "bun run --filter @relentless-groove/api test:integration",
+    "check:signoff": "bun run scripts/check-signoff.ts",
+    "check:unused": "knip --production --include files,exports --no-progress",
+    "outdated": "bun run scripts/check-outdated.ts",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "db:generate": "bun run --filter @relentless-groove/api db:generate",
+    "db:migrate": "bun run --filter @relentless-groove/api db:migrate"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bun": "^1.4.5",
+    "eslint": "^10.15.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "knip": "^6.48.0",
+    "prettier": "^3.10.1",
+    "typescript-eslint": "^8.74.0",
+    "typescript7": "npm:typescript@^7.0.2"
+  }
+}

@@ -1,0 +1,25 @@
+# GTD workflow
+
+## Goal
+
+Keep the five GTD workflow steps visible and cheap: capture, clarify, organise,
+reflect and engage.
+
+## Behaviour
+
+A captured task starts with status `inbox`. Clarifying it moves it to `next`
+(an actionable step), `waiting` (delegated), `someday` (parked) or `done`.
+Tasks may carry a context (`@phone`), a project, an area, a due date and a
+scheduled date. A project is an outcome that needs more than one action, and an
+area is an ongoing responsibility.
+
+Today shows next actions whose scheduled or due date has arrived. The weekly
+review reports the inbox count, active projects and the projects with no next
+action. Completing a task stamps `completed_at`; moving it out of `done` clears
+the stamp.
+
+## Data and API
+
+The wire contract is in `packages/shared/src/gtd.ts`. Areas, projects and tasks
+are served by `/api/areas`, `/api/projects` and `/api/tasks`; the review reads
+`/api/dashboard?date=YYYY-MM-DD`.

@@ -1,0 +1,181 @@
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  id-token: write
+  deployments: write
+
+env:
+  # A `workflow_run` deploy reports the default branch's newest commit in
+  # `github.sha`, not the commit the triggering CI run verified. `head_sha` is
+  # that commit; a manual dispatch has no `workflow_run` payload and deploys the
+  # commit it was dispatched for. Every checkout and image tag below uses this
+  # one value, so they cannot drift apart.
+  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  verify-ci:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require a successful CI run on main
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::A manual deploy must run from main, not ${GITHUB_REF}."
+            exit 1
+          fi
+          verified="$(gh api \
+            "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${DEPLOY_SHA}&branch=main&status=completed" \
+            --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
+          if [[ "${verified}" -lt 1 ]]; then
+            echo "::error::No successful CI run for ${DEPLOY_SHA}; refusing to deploy."
+            exit 1
+          fi
+          echo "CI verified ${DEPLOY_SHA}."
+
+  build-and-push-api:
+    needs: [verify-ci]
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - id: meta
+        run: |
+          echo "image=${{ vars.ARTIFACT_REGISTRY }}/relentless-groove-api:${{ env.DEPLOY_SHA }}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Docker for Artifact Registry
+        run: |
+          gcloud auth configure-docker \
+            "$(echo "${{ vars.ARTIFACT_REGISTRY }}" | cut -d/ -f1)" --quiet
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.image }}
+          build-args: |
+            SENTRY_ORG=${{ vars.SENTRY_ORG }}
+            SENTRY_PROJECT=relentless-groove-api
+            SENTRY_RELEASE=${{ env.DEPLOY_SHA }}
+          secrets: |
+            SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
+
+  deploy-production:
+    needs: [build-and-push-api]
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    # No protection rule is configured, so a successful main deploy goes out
+    # automatically. The environment stays named so its secrets and deployment
+    # history have one home.
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+
+      # The API goes first: the web build reads the deployed API URL, and a
+      # failed migration or Cloud Run deploy must stop the site before it is
+      # republished.
+      - name: Run migrations
+        run: bun run db:migrate
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.PROD_DATABASE_URL_UNPOOLED }}
+
+      - name: Deploy API to Cloud Run
+        id: api
+        run: |
+          gcloud run deploy relentless-groove-api \
+            --image ${{ needs.build-and-push-api.outputs.image }} \
+            --project ${{ vars.GCP_PROJECT }} \
+            --region us-central1 \
+            --platform managed \
+            --allow-unauthenticated \
+            --set-env-vars "DATABASE_URL=${{ secrets.PROD_DATABASE_URL }}" \
+            --set-env-vars "CORS_ORIGIN=https://relentless-groove.hovland.co" \
+            --set-env-vars "SENTRY_DSN=${{ secrets.PROD_SENTRY_DSN }}" \
+            --set-env-vars "SENTRY_RELEASE=${{ env.DEPLOY_SHA }}" \
+            --set-env-vars "AUTH0_ISSUER=${{ vars.AUTH0_ISSUER }}" \
+            --set-env-vars "AUTH0_AUDIENCE=${{ vars.AUTH0_AUDIENCE }}" \
+            --set-env-vars "ADMIN_AUTH_SUBJECT=${{ secrets.PROD_ADMIN_AUTH_SUBJECT }}" \
+            --quiet
+
+          url="$(gcloud run services describe relentless-groove-api \
+            --project ${{ vars.GCP_PROJECT }} \
+            --region us-central1 \
+            --format='value(status.url)')"
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+      - name: Build web
+        run: bun run --filter @relentless-groove/web build
+        env:
+          VITE_APP_ENV: Production
+          VITE_API_URL: ${{ steps.api.outputs.url }}
+          VITE_SENTRY_DSN: ${{ secrets.PROD_VITE_SENTRY_DSN }}
+          VITE_SENTRY_RELEASE: ${{ env.DEPLOY_SHA }}
+          VITE_AUTH0_DOMAIN: ${{ vars.AUTH0_DOMAIN }}
+          VITE_AUTH0_CLIENT_ID: ${{ vars.AUTH0_CLIENT_ID }}
+          VITE_AUTH0_AUDIENCE: ${{ vars.AUTH0_AUDIENCE }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: relentless-groove-web
+          SENTRY_RELEASE: ${{ env.DEPLOY_SHA }}
+
+      - name: Ensure the Pages project exists
+        run: bunx wrangler pages project create "${{ vars.CF_PAGES_PROD }}" --production-branch=main || true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Publish to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # The pinned checkout is a detached HEAD, so wrangler cannot infer a
+          # branch and would publish a `head` preview instead of a production
+          # deployment.
+          command: pages deploy apps/web/dist --project-name ${{ vars.CF_PAGES_PROD }} --branch=main
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}

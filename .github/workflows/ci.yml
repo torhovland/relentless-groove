@@ -1,0 +1,118 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - run: bun run typecheck
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - run: bun run lint
+
+  format:
+    name: Format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - run: bun run format
+
+  unused:
+    name: Unused exports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - run: bun run check:unused
+
+  # Proves the artifacts the deploy builds, without publishing them.
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - name: Build every workspace
+        run: bun run build
+      - name: Build the API image
+        run: docker build --file apps/api/Dockerfile --tag relentless-groove-api:ci .
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - run: bun run test:coverage
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: ignore
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: groove
+          POSTGRES_PASSWORD: groove
+          POSTGRES_DB: groove
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U groove"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL_UNPOOLED: postgres://groove:groove@localhost:5432/groove
+      INTEGRATION_DATABASE_URL: postgres://groove:groove@localhost:5432/groove
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - run: bun run db:migrate
+      - run: bun run test:integration
+
+  signoff:
+    name: Sign-off
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: git fetch --no-tags origin ${{ github.base_ref }}
+      - run: bun run check:signoff origin/${{ github.base_ref }}
+
+  outdated:
+    name: Dependencies up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-bun-install
+      - run: bun run outdated

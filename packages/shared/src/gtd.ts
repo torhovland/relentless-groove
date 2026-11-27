@@ -1,0 +1,298 @@
+import { z } from "zod";
+import { dateSchema } from "./date.js";
+
+/**
+ * The GTD vocabulary the API and web app share. A task moves through the
+ * workflow one status at a time: captured work lands in the inbox, is clarified
+ * into a next action, a waiting-for item or a someday/maybe note, and is
+ * completed when it is done.
+ */
+export const taskStatusSchema = z.enum([
+  "inbox",
+  "next",
+  "waiting",
+  "someday",
+  "done",
+]);
+
+export type TaskStatus = z.infer<typeof taskStatusSchema>;
+
+/** A project is an outcome that needs more than one action. */
+export const projectStatusSchema = z.enum(["active", "someday", "done"]);
+
+export type ProjectStatus = z.infer<typeof projectStatusSchema>;
+
+/** How often a routine should be worked on. */
+const routinePeriodSchema = z.enum(["day", "week", "month"]);
+
+export type RoutinePeriod = z.infer<typeof routinePeriodSchema>;
+
+/**
+ * What a routine's cadence counts. Minutes and hours suit "30 minutes every
+ * week"; sessions and items suit "3 sessions every week".
+ */
+const routineUnitSchema = z.enum(["minutes", "hours", "sessions", "items"]);
+
+export type RoutineUnit = z.infer<typeof routineUnitSchema>;
+
+const idSchema = z.number().int().positive();
+const optionalIdSchema = idSchema.nullable().optional();
+const optionalDateSchema = dateSchema.nullable().optional();
+
+const titleSchema = z.string().trim().min(1, "A title is required").max(200);
+const notesSchema = z.string().trim().max(10_000).nullable();
+
+const areaSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  description: z.string().nullable(),
+  position: z.number().int(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type Area = z.infer<typeof areaSchema>;
+
+export const areaCreateSchema = z.object({
+  name: titleSchema,
+  description: notesSchema.optional(),
+  position: z.number().int().min(0).max(10_000).optional(),
+});
+
+export type AreaCreate = z.infer<typeof areaCreateSchema>;
+
+export const areaUpdateSchema = z
+  .object({
+    name: titleSchema.optional(),
+    description: notesSchema.optional(),
+    position: z.number().int().min(0).max(10_000).optional(),
+  })
+  .refine(
+    (value) => Object.values(value).some((entry) => entry !== undefined),
+    {
+      message: "Provide at least one field",
+    },
+  );
+
+export type AreaUpdate = z.infer<typeof areaUpdateSchema>;
+
+export const projectSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  outcome: z.string().nullable(),
+  status: projectStatusSchema,
+  areaId: idSchema.nullable(),
+  dueDate: dateSchema.nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type Project = z.infer<typeof projectSchema>;
+
+export const projectCreateSchema = z.object({
+  name: titleSchema,
+  outcome: notesSchema.optional(),
+  status: projectStatusSchema.default("active"),
+  areaId: optionalIdSchema,
+  dueDate: optionalDateSchema,
+});
+
+export type ProjectCreate = z.infer<typeof projectCreateSchema>;
+
+export const projectUpdateSchema = z
+  .object({
+    name: titleSchema.optional(),
+    outcome: notesSchema.optional(),
+    status: projectStatusSchema.optional(),
+    areaId: optionalIdSchema,
+    dueDate: optionalDateSchema,
+  })
+  .refine(
+    (value) => Object.values(value).some((entry) => entry !== undefined),
+    {
+      message: "Provide at least one field",
+    },
+  );
+
+export type ProjectUpdate = z.infer<typeof projectUpdateSchema>;
+
+export const taskSchema = z.object({
+  id: idSchema,
+  title: z.string(),
+  notes: z.string().nullable(),
+  status: taskStatusSchema,
+  context: z.string().nullable(),
+  projectId: idSchema.nullable(),
+  areaId: idSchema.nullable(),
+  dueDate: dateSchema.nullable(),
+  scheduledDate: dateSchema.nullable(),
+  completedAt: z.string().datetime().nullable(),
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type Task = z.infer<typeof taskSchema>;
+
+export const taskCreateSchema = z.object({
+  title: titleSchema,
+  notes: notesSchema.optional(),
+  status: taskStatusSchema.default("inbox"),
+  context: z.string().trim().max(100).nullable().optional(),
+  projectId: optionalIdSchema,
+  areaId: optionalIdSchema,
+  dueDate: optionalDateSchema,
+  scheduledDate: optionalDateSchema,
+});
+
+export type TaskCreate = z.infer<typeof taskCreateSchema>;
+
+export const taskUpdateSchema = z
+  .object({
+    title: titleSchema.optional(),
+    notes: notesSchema.optional(),
+    status: taskStatusSchema.optional(),
+    context: z.string().trim().max(100).nullable().optional(),
+    projectId: optionalIdSchema,
+    areaId: optionalIdSchema,
+    dueDate: optionalDateSchema,
+    scheduledDate: optionalDateSchema,
+  })
+  .refine(
+    (value) => Object.values(value).some((entry) => entry !== undefined),
+    {
+      message: "Provide at least one field",
+    },
+  );
+
+export type TaskUpdate = z.infer<typeof taskUpdateSchema>;
+
+/** The effort a routine has accumulated in the period around a date. */
+const routineProgressSchema = z.object({
+  periodStart: dateSchema,
+  periodEnd: dateSchema,
+  amount: z.number(),
+  target: z.number().positive(),
+  complete: z.boolean(),
+  /** Not complete and the current period is under way. */
+  due: z.boolean(),
+});
+
+export type RoutineProgress = z.infer<typeof routineProgressSchema>;
+
+export const routineSchema = z.object({
+  id: idSchema,
+  title: z.string(),
+  notes: z.string().nullable(),
+  cadenceAmount: z.number().positive(),
+  cadenceUnit: routineUnitSchema,
+  cadencePeriod: routinePeriodSchema,
+  areaId: idSchema.nullable(),
+  projectId: idSchema.nullable(),
+  active: z.boolean(),
+  progress: routineProgressSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type Routine = z.infer<typeof routineSchema>;
+
+export const routineCreateSchema = z.object({
+  title: titleSchema,
+  notes: notesSchema.optional(),
+  cadenceAmount: z.number().positive().max(100_000),
+  cadenceUnit: routineUnitSchema.default("minutes"),
+  cadencePeriod: routinePeriodSchema.default("week"),
+  areaId: optionalIdSchema,
+  projectId: optionalIdSchema,
+  active: z.boolean().optional(),
+});
+
+export type RoutineCreate = z.infer<typeof routineCreateSchema>;
+
+export const routineUpdateSchema = z
+  .object({
+    title: titleSchema.optional(),
+    notes: notesSchema.optional(),
+    cadenceAmount: z.number().positive().max(100_000).optional(),
+    cadenceUnit: routineUnitSchema.optional(),
+    cadencePeriod: routinePeriodSchema.optional(),
+    areaId: optionalIdSchema,
+    projectId: optionalIdSchema,
+    active: z.boolean().optional(),
+  })
+  .refine(
+    (value) => Object.values(value).some((entry) => entry !== undefined),
+    {
+      message: "Provide at least one field",
+    },
+  );
+
+export type RoutineUpdate = z.infer<typeof routineUpdateSchema>;
+
+export const routineLogSchema = z.object({
+  id: idSchema,
+  routineId: idSchema,
+  date: dateSchema,
+  amount: z.number().positive(),
+  note: z.string().nullable(),
+  createdAt: z.string().datetime(),
+});
+
+export type RoutineLog = z.infer<typeof routineLogSchema>;
+
+export const routineLogCreateSchema = z.object({
+  date: dateSchema.optional(),
+  amount: z.number().positive().max(100_000),
+  note: z.string().trim().max(1_000).nullable().optional(),
+});
+
+export type RoutineLogCreate = z.infer<typeof routineLogCreateSchema>;
+
+export const deletedSchema = z.object({ deleted: z.literal(true) });
+export type Deleted = z.infer<typeof deletedSchema>;
+
+export const areaListSchema = z.object({ areas: z.array(areaSchema) });
+export type AreaList = z.infer<typeof areaListSchema>;
+
+export const projectListSchema = z.object({ projects: z.array(projectSchema) });
+export type ProjectList = z.infer<typeof projectListSchema>;
+
+export const taskListSchema = z.object({ tasks: z.array(taskSchema) });
+export type TaskList = z.infer<typeof taskListSchema>;
+
+export const routineListSchema = z.object({ routines: z.array(routineSchema) });
+export type RoutineList = z.infer<typeof routineListSchema>;
+
+export const dashboardSchema = z.object({
+  date: dateSchema,
+  inbox: z.array(taskSchema),
+  today: z.array(taskSchema),
+  waiting: z.array(taskSchema),
+  routinesDue: z.array(routineSchema),
+  counts: z.object({
+    inbox: z.number().int(),
+    next: z.number().int(),
+    waiting: z.number().int(),
+    someday: z.number().int(),
+    activeProjects: z.number().int(),
+    routinesDue: z.number().int(),
+  }),
+  review: z.object({
+    projectsWithoutNextAction: z.array(projectSchema),
+  }),
+});
+
+export type Dashboard = z.infer<typeof dashboardSchema>;
+
+const adminUserSchema = z.object({
+  id: idSchema,
+  role: z.enum(["admin", "member"]),
+  timezone: z.string().nullable(),
+  createdAt: z.string().datetime(),
+});
+
+export const adminUserListSchema = z.object({
+  users: z.array(adminUserSchema),
+});
+
+export type AdminUserList = z.infer<typeof adminUserListSchema>;

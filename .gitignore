@@ -1,0 +1,42 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Auth0 MCP (M2M) credentials -- ignored explicitly for defense in depth
+.env.auth0.local
+!.env.auth0.local.example
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+out/
+.next/
+.nuxt/
+.vite/
+*.tsbuildinfo
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+
+# Local tooling
+# Ignore local OpenCode config, but share project skills with the team.
+.opencode/*
+!.opencode/skills/
+!.opencode/skills/**

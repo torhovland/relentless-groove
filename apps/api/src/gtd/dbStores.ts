@@ -1,0 +1,347 @@
+import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { db } from "../db/index.js";
+import {
+  areas,
+  projects,
+  routineLogs,
+  routines,
+  tasks,
+  type NewAreaRow,
+  type NewProjectRow,
+  type NewRoutineRow,
+  type NewTaskRow,
+} from "../db/schema.js";
+import {
+  toArea,
+  toProject,
+  toRoutine,
+  toRoutineLog,
+  toTask,
+} from "./serialize.js";
+import type {
+  AreaStore,
+  ProjectStore,
+  RoutineStore,
+  TaskFilter,
+  TaskStore,
+} from "./stores.js";
+
+export const dbAreaStore: AreaStore = {
+  async list(userId) {
+    const rows = await db
+      .select()
+      .from(areas)
+      .where(eq(areas.userId, userId))
+      .orderBy(asc(areas.position), asc(areas.id));
+    return rows.map(toArea);
+  },
+
+  async create(userId, input) {
+    const [row] = await db
+      .insert(areas)
+      .values({
+        userId,
+        name: input.name,
+        description: input.description ?? null,
+        position: input.position ?? 0,
+      })
+      .returning();
+    if (!row) {
+      throw new Error("failed to create the area");
+    }
+    return toArea(row);
+  },
+
+  async update(userId, id, input) {
+    const values: Partial<NewAreaRow> = { updatedAt: new Date() };
+    if (input.name !== undefined) values.name = input.name;
+    if (input.description !== undefined) {
+      values.description = input.description;
+    }
+    if (input.position !== undefined) values.position = input.position;
+
+    const [row] = await db
+      .update(areas)
+      .set(values)
+      .where(and(eq(areas.id, id), eq(areas.userId, userId)))
+      .returning();
+    return row ? toArea(row) : null;
+  },
+
+  async remove(userId, id) {
+    const removed = await db
+      .delete(areas)
+      .where(and(eq(areas.id, id), eq(areas.userId, userId)))
+      .returning({ id: areas.id });
+    return removed.length > 0;
+  },
+};
+
+export const dbProjectStore: ProjectStore = {
+  async list(userId, status) {
+    const rows = await db
+      .select()
+      .from(projects)
+      .where(
+        status === undefined
+          ? eq(projects.userId, userId)
+          : and(eq(projects.userId, userId), eq(projects.status, status)),
+      )
+      .orderBy(asc(projects.status), asc(projects.name));
+    return rows.map(toProject);
+  },
+
+  async create(userId, input) {
+    const [row] = await db
+      .insert(projects)
+      .values({
+        userId,
+        name: input.name,
+        outcome: input.outcome ?? null,
+        status: input.status,
+        areaId: input.areaId ?? null,
+        dueDate: input.dueDate ?? null,
+      })
+      .returning();
+    if (!row) {
+      throw new Error("failed to create the project");
+    }
+    return toProject(row);
+  },
+
+  async update(userId, id, input) {
+    const values: Partial<NewProjectRow> = { updatedAt: new Date() };
+    if (input.name !== undefined) values.name = input.name;
+    if (input.outcome !== undefined) values.outcome = input.outcome;
+    if (input.status !== undefined) values.status = input.status;
+    if (input.areaId !== undefined) values.areaId = input.areaId;
+    if (input.dueDate !== undefined) values.dueDate = input.dueDate;
+
+    const [row] = await db
+      .update(projects)
+      .set(values)
+      .where(and(eq(projects.id, id), eq(projects.userId, userId)))
+      .returning();
+    return row ? toProject(row) : null;
+  },
+
+  async remove(userId, id) {
+    const removed = await db
+      .delete(projects)
+      .where(and(eq(projects.id, id), eq(projects.userId, userId)))
+      .returning({ id: projects.id });
+    return removed.length > 0;
+  },
+};
+
+export const dbTaskStore: TaskStore = {
+  async list(userId, filter: TaskFilter = {}) {
+    const conditions = [eq(tasks.userId, userId)];
+    if (filter.status !== undefined) {
+      conditions.push(eq(tasks.status, filter.status));
+    }
+    if (filter.projectId !== undefined) {
+      conditions.push(eq(tasks.projectId, filter.projectId));
+    }
+    if (filter.areaId !== undefined) {
+      conditions.push(eq(tasks.areaId, filter.areaId));
+    }
+
+    const rows = await db
+      .select()
+      .from(tasks)
+      .where(and(...conditions))
+      .orderBy(
+        sql`${tasks.dueDate} asc nulls last`,
+        sql`${tasks.scheduledDate} asc nulls last`,
+        desc(tasks.createdAt),
+      );
+    return rows.map(toTask);
+  },
+
+  async create(userId, input) {
+    const [row] = await db
+      .insert(tasks)
+      .values({
+        userId,
+        title: input.title,
+        notes: input.notes ?? null,
+        status: input.status,
+        context: input.context ?? null,
+        projectId: input.projectId ?? null,
+        areaId: input.areaId ?? null,
+        dueDate: input.dueDate ?? null,
+        scheduledDate: input.scheduledDate ?? null,
+        completedAt: input.status === "done" ? new Date() : null,
+      })
+      .returning();
+    if (!row) {
+      throw new Error("failed to create the task");
+    }
+    return toTask(row);
+  },
+
+  async update(userId, id, input) {
+    const values: Partial<NewTaskRow> = { updatedAt: new Date() };
+    if (input.title !== undefined) values.title = input.title;
+    if (input.notes !== undefined) values.notes = input.notes;
+    if (input.context !== undefined) values.context = input.context;
+    if (input.projectId !== undefined) values.projectId = input.projectId;
+    if (input.areaId !== undefined) values.areaId = input.areaId;
+    if (input.dueDate !== undefined) values.dueDate = input.dueDate;
+    if (input.scheduledDate !== undefined) {
+      values.scheduledDate = input.scheduledDate;
+    }
+    if (input.status !== undefined) {
+      values.status = input.status;
+      values.completedAt = input.status === "done" ? new Date() : null;
+    }
+
+    const [row] = await db
+      .update(tasks)
+      .set(values)
+      .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
+      .returning();
+    return row ? toTask(row) : null;
+  },
+
+  async remove(userId, id) {
+    const removed = await db
+      .delete(tasks)
+      .where(and(eq(tasks.id, id), eq(tasks.userId, userId)))
+      .returning({ id: tasks.id });
+    return removed.length > 0;
+  },
+};
+
+export const dbRoutineStore: RoutineStore = {
+  async list(userId, today) {
+    const rows = await db
+      .select()
+      .from(routines)
+      .where(eq(routines.userId, userId))
+      .orderBy(desc(routines.active), asc(routines.title));
+    const logs = await db
+      .select()
+      .from(routineLogs)
+      .where(eq(routineLogs.userId, userId));
+
+    return rows.map((row) =>
+      toRoutine(
+        row,
+        logs.filter((log) => log.routineId === row.id),
+        today,
+      ),
+    );
+  },
+
+  async create(userId, input, today) {
+    const [row] = await db
+      .insert(routines)
+      .values({
+        userId,
+        title: input.title,
+        notes: input.notes ?? null,
+        cadenceAmount: input.cadenceAmount,
+        cadenceUnit: input.cadenceUnit,
+        cadencePeriod: input.cadencePeriod,
+        areaId: input.areaId ?? null,
+        projectId: input.projectId ?? null,
+        active: input.active ?? true,
+      })
+      .returning();
+    if (!row) {
+      throw new Error("failed to create the routine");
+    }
+    return toRoutine(row, [], today);
+  },
+
+  async update(userId, id, input, today) {
+    const values: Partial<NewRoutineRow> = { updatedAt: new Date() };
+    if (input.title !== undefined) values.title = input.title;
+    if (input.notes !== undefined) values.notes = input.notes;
+    if (input.cadenceAmount !== undefined) {
+      values.cadenceAmount = input.cadenceAmount;
+    }
+    if (input.cadenceUnit !== undefined) {
+      values.cadenceUnit = input.cadenceUnit;
+    }
+    if (input.cadencePeriod !== undefined) {
+      values.cadencePeriod = input.cadencePeriod;
+    }
+    if (input.areaId !== undefined) values.areaId = input.areaId;
+    if (input.projectId !== undefined) values.projectId = input.projectId;
+    if (input.active !== undefined) values.active = input.active;
+
+    const [row] = await db
+      .update(routines)
+      .set(values)
+      .where(and(eq(routines.id, id), eq(routines.userId, userId)))
+      .returning();
+    if (!row) {
+      return null;
+    }
+    const logs = await db
+      .select()
+      .from(routineLogs)
+      .where(eq(routineLogs.routineId, row.id));
+    return toRoutine(row, logs, today);
+  },
+
+  async remove(userId, id) {
+    const removed = await db
+      .delete(routines)
+      .where(and(eq(routines.id, id), eq(routines.userId, userId)))
+      .returning({ id: routines.id });
+    return removed.length > 0;
+  },
+
+  async addLog(userId, routineId, input, today) {
+    const [routine] = await db
+      .select({ id: routines.id })
+      .from(routines)
+      .where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+      .limit(1);
+    if (!routine) {
+      return null;
+    }
+
+    const [row] = await db
+      .insert(routineLogs)
+      .values({
+        userId,
+        routineId,
+        date: input.date ?? today,
+        amount: input.amount,
+        note: input.note ?? null,
+      })
+      .returning();
+    if (!row) {
+      throw new Error("failed to log the routine");
+    }
+    return toRoutineLog(row);
+  },
+
+  async listLogs(userId, routineId) {
+    const [routine] = await db
+      .select({ id: routines.id })
+      .from(routines)
+      .where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+      .limit(1);
+    if (!routine) {
+      return null;
+    }
+
+    const rows = await db
+      .select()
+      .from(routineLogs)
+      .where(
+        and(
+          eq(routineLogs.routineId, routineId),
+          eq(routineLogs.userId, userId),
+        ),
+      )
+      .orderBy(desc(routineLogs.date), desc(routineLogs.id));
+    return rows.map(toRoutineLog);
+  },
+};

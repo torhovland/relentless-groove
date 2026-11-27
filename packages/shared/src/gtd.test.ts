@@ -1,0 +1,87 @@
+import { describe, expect, it } from "bun:test";
+import {
+  areaCreateSchema,
+  projectCreateSchema,
+  routineCreateSchema,
+  routineLogCreateSchema,
+  taskCreateSchema,
+  taskStatusSchema,
+  taskUpdateSchema,
+} from "./gtd.js";
+
+describe("task schemas", () => {
+  it("defaults a captured task to the inbox", () => {
+    const parsed = taskCreateSchema.parse({ title: "Call the dentist" });
+    expect(parsed.status).toBe("inbox");
+  });
+
+  it("accepts every workflow status", () => {
+    for (const status of [
+      "inbox",
+      "next",
+      "waiting",
+      "someday",
+      "done",
+    ] as const) {
+      expect(taskStatusSchema.parse(status)).toBe(status);
+      expect(taskUpdateSchema.parse({ status }).status).toBe(status);
+    }
+  });
+
+  it("rejects an empty title and an empty update", () => {
+    expect(() => taskCreateSchema.parse({ title: "  " })).toThrow();
+    expect(() => taskUpdateSchema.parse({})).toThrow();
+  });
+});
+
+describe("project and area schemas", () => {
+  it("defaults a project to active", () => {
+    expect(projectCreateSchema.parse({ name: "Move house" }).status).toBe(
+      "active",
+    );
+  });
+
+  it("requires an area name", () => {
+    expect(areaCreateSchema.parse({ name: "Health" }).name).toBe("Health");
+    expect(() => areaCreateSchema.parse({ name: "" })).toThrow();
+  });
+});
+
+describe("routine schemas", () => {
+  it("represents 30 minutes every week", () => {
+    const parsed = routineCreateSchema.parse({
+      title: "Study Spanish",
+      cadenceAmount: 30,
+      cadenceUnit: "minutes",
+      cadencePeriod: "week",
+    });
+
+    expect(parsed).toMatchObject({
+      cadenceAmount: 30,
+      cadenceUnit: "minutes",
+      cadencePeriod: "week",
+    });
+  });
+
+  it("defaults the unit and period", () => {
+    const parsed = routineCreateSchema.parse({
+      title: "Water the plants",
+      cadenceAmount: 1,
+    });
+    expect(parsed.cadenceUnit).toBe("minutes");
+    expect(parsed.cadencePeriod).toBe("week");
+  });
+
+  it("rejects a non-positive amount", () => {
+    expect(() =>
+      routineCreateSchema.parse({ title: "Walk", cadenceAmount: 0 }),
+    ).toThrow();
+  });
+
+  it("accepts a log with or without a date", () => {
+    expect(routineLogCreateSchema.parse({ amount: 15 }).date).toBeUndefined();
+    expect(
+      routineLogCreateSchema.parse({ amount: 15, date: "2026-11-27" }).date,
+    ).toBe("2026-11-27");
+  });
+});
