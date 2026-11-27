@@ -76,26 +76,26 @@ After the logins and the Auth0 tenant exist, tell me to continue. I can:
 These are the values the pipeline reads. Set them with `gh variable set` /
 `gh secret set`, or in the repository settings.
 
-| Name                             | Kind   | Where it comes from                                                                |
-| -------------------------------- | ------ | ---------------------------------------------------------------------------------- |
-| `GCP_PROJECT`                    | var    | new project id (for example `relentless-groove`)                                    |
-| `ARTIFACT_REGISTRY`              | var    | `us-central1-docker.pkg.dev/<project>/relentless-groove`                            |
+| Name                             | Kind   | Where it comes from                                                                             |
+| -------------------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `GCP_PROJECT`                    | var    | new project id (for example `relentless-groove`)                                                |
+| `ARTIFACT_REGISTRY`              | var    | `us-central1-docker.pkg.dev/<project>/relentless-groove`                                        |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | secret | `projects/<project-number>/locations/global/workloadIdentityPools/github-pool/providers/github` |
-| `GCP_SERVICE_ACCOUNT`            | secret | `github-actions-deploy@<project>.iam.gserviceaccount.com`                           |
-| `CLOUDFLARE_API_TOKEN`           | secret | Pages:Edit token                                                                    |
-| `CLOUDFLARE_ACCOUNT_ID`          | secret | Cloudflare account id                                                               |
-| `CF_PAGES_PROD`                  | var    | `relentless-groove-web` (already set)                                               |
-| `PROD_DATABASE_URL`              | secret | Neon pooled URL                                                                     |
-| `PROD_DATABASE_URL_UNPOOLED`     | secret | Neon direct URL                                                                     |
-| `PROD_SENTRY_DSN`                | secret | API DSN, or empty                                                                   |
-| `PROD_VITE_SENTRY_DSN`           | secret | Web DSN, or empty                                                                   |
-| `SENTRY_AUTH_TOKEN`              | secret | Sentry org token, or empty                                                          |
-| `SENTRY_ORG`                     | var    | Sentry org slug                                                                     |
-| `PROD_ADMIN_AUTH_SUBJECT`        | secret | Auth0 subject of the admin (optional)                                               |
-| `AUTH0_DOMAIN`                   | var    | new tenant domain                                                                   |
-| `AUTH0_CLIENT_ID`                | var    | SPA client id                                                                       |
-| `AUTH0_AUDIENCE`                 | var    | `https://api.relentless-groove.hovland.co` (already set)                            |
-| `AUTH0_ISSUER`                   | var    | tenant domain plus a trailing slash                                                 |
+| `GCP_SERVICE_ACCOUNT`            | secret | `github-actions-deploy@<project>.iam.gserviceaccount.com`                                       |
+| `CLOUDFLARE_API_TOKEN`           | secret | Pages:Edit token                                                                                |
+| `CLOUDFLARE_ACCOUNT_ID`          | secret | Cloudflare account id                                                                           |
+| `CF_PAGES_PROD`                  | var    | `relentless-groove-web` (already set)                                                           |
+| `PROD_DATABASE_URL`              | secret | Neon pooled URL                                                                                 |
+| `PROD_DATABASE_URL_UNPOOLED`     | secret | Neon direct URL                                                                                 |
+| `PROD_SENTRY_DSN`                | secret | API DSN, or empty                                                                               |
+| `PROD_VITE_SENTRY_DSN`           | secret | Web DSN, or empty                                                                               |
+| `SENTRY_AUTH_TOKEN`              | secret | Sentry org token, or empty                                                                      |
+| `SENTRY_ORG`                     | var    | Sentry org slug                                                                                 |
+| `PROD_ADMIN_AUTH_SUBJECT`        | secret | Auth0 subject of the admin (optional)                                                           |
+| `AUTH0_DOMAIN`                   | var    | new tenant domain                                                                               |
+| `AUTH0_CLIENT_ID`                | var    | SPA client id                                                                                   |
+| `AUTH0_AUDIENCE`                 | var    | `https://api.relentless-groove.hovland.co` (already set)                                        |
+| `AUTH0_ISSUER`                   | var    | tenant domain plus a trailing slash                                                             |
 
 ## Go live
 
