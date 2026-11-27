@@ -93,40 +93,8 @@
   --accent-foreground: var(--palette-navy);
   --success: var(--palette-mint);
   --destructive: #f7c2c9;
-  /* Training-stress-balance interpretations. Risk is a true red rather than a
-   * pink, and fresh a light sky blue rather than the periwinkle accent, so each
-   * zone reads clearly against its neighbours. */
-  --form-risk: #f59a9a;
-  --form-maintaining: color-mix(
-    in srgb,
-    var(--palette-ice) 60%,
-    var(--palette-steel)
-  );
-  --form-productive: color-mix(
-    in srgb,
-    var(--palette-mint) 70%,
-    var(--palette-lime)
-  );
-  --form-fresh: #8fd0ff;
-  --form-detraining: #e6b86b;
-  /* The same zones darkened towards black, for the chart's solid TSB line: the
-   * band tints stay pale so the coloured line reads clearly on top. */
-  --form-risk-line: color-mix(in srgb, var(--form-risk) 72%, #000);
-  --form-maintaining-line: color-mix(
-    in srgb,
-    var(--form-maintaining) 72%,
-    #000
-  );
-  --form-productive-line: color-mix(in srgb, var(--form-productive) 72%, #000);
-  --form-fresh-line: color-mix(in srgb, var(--form-fresh) 72%, #000);
-  --form-detraining-line: color-mix(in srgb, var(--form-detraining) 72%, #000);
   --border: var(--palette-steel);
   --ring: var(--palette-lime);
-  /* Chart surface. The zone bands are painted on white so their tints stay
-   * clean; the CTL/ATL lines use these inks so they read on the light plot. */
-  --chart-plot: #ffffff;
-  --chart-ink: var(--palette-navy);
-  --chart-ink-muted: var(--palette-steel);
 
   color-scheme: dark;
 }
@@ -145,21 +113,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-success: var(--success);
   --color-destructive: var(--destructive);
-  --color-form-risk: var(--form-risk);
-  --color-form-maintaining: var(--form-maintaining);
-  --color-form-productive: var(--form-productive);
-  --color-form-fresh: var(--form-fresh);
-  --color-form-detraining: var(--form-detraining);
-  --color-form-risk-line: var(--form-risk-line);
-  --color-form-maintaining-line: var(--form-maintaining-line);
-  --color-form-productive-line: var(--form-productive-line);
-  --color-form-fresh-line: var(--form-fresh-line);
-  --color-form-detraining-line: var(--form-detraining-line);
   --color-border: var(--border);
   --color-ring: var(--ring);
-  --color-chart-plot: var(--chart-plot);
-  --color-chart-ink: var(--chart-ink);
-  --color-chart-ink-muted: var(--chart-ink-muted);
 }
 
 @layer base {
