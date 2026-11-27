@@ -47,7 +47,7 @@ jobs:
 
   build-and-push-api:
     needs: [verify-ci]
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && vars.GCP_PROJECT != ''
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.meta.outputs.image }}
@@ -89,7 +89,7 @@ jobs:
 
   deploy-production:
     needs: [build-and-push-api]
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && vars.GCP_PROJECT != ''
     runs-on: ubuntu-latest
     # No protection rule is configured, so a successful main deploy goes out
     # automatically. The environment stays named so its secrets and deployment
