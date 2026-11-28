@@ -27,6 +27,14 @@ jobs:
       contents: read
       actions: read
     steps:
+      - name: Require successful CI
+        if: github.event_name == 'workflow_run'
+        run: |
+          if [[ "${{ github.event.workflow_run.conclusion }}" != "success" ]]; then
+            echo "::error::The triggering CI run did not succeed."
+            exit 1
+          fi
+
       - name: Require a successful CI run on main
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -47,7 +55,6 @@ jobs:
 
   build-and-push-api:
     needs: [verify-ci]
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.meta.outputs.image }}
@@ -89,7 +96,6 @@ jobs:
 
   deploy-production:
     needs: [build-and-push-api]
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     # No protection rule is configured, so a successful main deploy goes out
     # automatically. The environment stays named so its secrets and deployment
