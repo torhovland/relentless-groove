@@ -197,9 +197,7 @@ For the short interactive checklist, see [`SETUP.md`](./SETUP.md).
 The deploy pipeline is `.github/workflows/deploy.yml`. It runs after a successful
 CI run on `main` and deploys the commit CI verified; a manual dispatch may only
 run from `main` on a commit with a successful CI run. Production has no
-approval gate: a green `main` goes out automatically. Until the `GCP_PROJECT`
-repository variable is set, the deploy jobs are skipped, so CI stays green while
-the accounts are being prepared.
+approval gate: a green `main` goes out automatically.
 
 Configure these once.
 
