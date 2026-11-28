@@ -134,7 +134,7 @@ jobs:
             --platform managed \
             --allow-unauthenticated \
             --set-env-vars "DATABASE_URL=${{ secrets.PROD_DATABASE_URL }}" \
-            --set-env-vars "CORS_ORIGIN=https://relentless-groove.hovland.co" \
+            --set-env-vars "CORS_ORIGIN=https://relentless-groove.hovland.co,https://relentless-groove-web.pages.dev" \
             --set-env-vars "SENTRY_DSN=${{ secrets.PROD_SENTRY_DSN }}" \
             --set-env-vars "SENTRY_RELEASE=${{ env.DEPLOY_SHA }}" \
             --set-env-vars "AUTH0_ISSUER=${{ vars.AUTH0_ISSUER }}" \

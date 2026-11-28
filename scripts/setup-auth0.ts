@@ -22,6 +22,7 @@ const WEB_NAME = "relentless-groove-web";
 const WEB_ORIGINS = [
   "http://localhost:5173",
   "https://relentless-groove.hovland.co",
+  "https://relentless-groove-web.pages.dev",
 ];
 const SCOPE = "read:profile";
 
