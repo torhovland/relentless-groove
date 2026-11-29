@@ -50,6 +50,10 @@ export default defineConfig(({ command }) => {
     command === "serve" ? "Development" : "Production";
 
   return {
+    // The local environment lives in the repository root beside the API's
+    // `.env`, so one file feeds `bun run dev`. Vite still exposes only the
+    // VITE_* values to the browser.
+    envDir: "../..",
     plugins: [
       react(),
       tailwindcss(),

@@ -82,9 +82,8 @@ async function api<T>(
 async function ensureResourceServer(): Promise<ResourceServer> {
   const servers = await api<ResourceServer[]>("/resource-servers?per_page=100");
   const existing = servers.find((server) => server.identifier === AUDIENCE);
-  const body = {
+  const settings = {
     name: API_NAME,
-    identifier: AUDIENCE,
     allow_offline_access: true,
     signing_alg: "RS256",
     scopes: [
@@ -92,12 +91,17 @@ async function ensureResourceServer(): Promise<ResourceServer> {
     ],
   };
   if (existing) {
-    await api(`/resource-servers/${existing.id}`, { method: "PATCH", body });
+    // Auth0 refuses to change a resource server's identifier, so the update
+    // carries only the settings that may change.
+    await api(`/resource-servers/${existing.id}`, {
+      method: "PATCH",
+      body: settings,
+    });
     return existing;
   }
   return await api<ResourceServer>("/resource-servers", {
     method: "POST",
-    body,
+    body: { ...settings, identifier: AUDIENCE },
   });
 }
 
