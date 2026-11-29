@@ -11,7 +11,6 @@ function routine(overrides: Partial<Routine> = {}): Routine {
     cadenceUnit: "minutes",
     cadenceEvery: 1,
     cadencePeriod: "week",
-    cadenceStart: "2026-11-23",
     areaId: null,
     projectId: null,
     active: true,
@@ -40,7 +39,7 @@ describe("cadenceLabel", () => {
 });
 
 describe("sortByUnfulfilled", () => {
-  it("puts the largest remaining amount first", () => {
+  it("puts the largest missing share first", () => {
     const result = sortByUnfulfilled([
       routine({
         id: 1,
@@ -48,7 +47,59 @@ describe("sortByUnfulfilled", () => {
       }),
       routine({
         id: 2,
-        progress: { ...routine().progress, remaining: 40 },
+        progress: { ...routine().progress, remaining: 20 },
+      }),
+    ]);
+    expect(result.map((entry) => entry.id)).toEqual([2, 1]);
+  });
+
+  it("puts a longer cadence first when the missing share is equal", () => {
+    const result = sortByUnfulfilled([
+      routine({
+        id: 1,
+        cadencePeriod: "week",
+        progress: {
+          ...routine().progress,
+          periodStart: "2026-11-23",
+          periodEnd: "2026-11-29",
+          remaining: 15,
+        },
+      }),
+      routine({
+        id: 2,
+        cadencePeriod: "year",
+        progress: {
+          ...routine().progress,
+          periodStart: "2025-11-30",
+          periodEnd: "2026-11-29",
+          remaining: 15,
+        },
+      }),
+    ]);
+    expect(result.map((entry) => entry.id)).toEqual([2, 1]);
+  });
+
+  it("still puts a fully missed weekly routine before a half-done yearly one", () => {
+    const result = sortByUnfulfilled([
+      routine({
+        id: 1,
+        cadencePeriod: "year",
+        progress: {
+          ...routine().progress,
+          periodStart: "2025-11-30",
+          periodEnd: "2026-11-29",
+          remaining: 15,
+        },
+      }),
+      routine({
+        id: 2,
+        cadencePeriod: "week",
+        progress: {
+          ...routine().progress,
+          periodStart: "2026-11-23",
+          periodEnd: "2026-11-29",
+          remaining: 30,
+        },
       }),
     ]);
     expect(result.map((entry) => entry.id)).toEqual([2, 1]);
@@ -56,8 +107,8 @@ describe("sortByUnfulfilled", () => {
 });
 
 describe("unfulfilledLabel", () => {
-  it("describes the missing amount or the completed window", () => {
-    expect(unfulfilledLabel(routine())).toBe("20 minutes unfulfilled");
+  it("describes the missing amount and share, or the completed window", () => {
+    expect(unfulfilledLabel(routine())).toBe("20 minutes unfulfilled (67%)");
     expect(
       unfulfilledLabel(
         routine({

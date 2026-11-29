@@ -39,8 +39,9 @@ The same panel lists the work that can be done now:
 
 1. Calendar items whose scheduled date and time have passed, longest expired
    first, with a label such as `expired 2 days ago`.
-2. Routines, most unfulfilled first, with the remaining amount and a minutes
-   field plus a start/stop timer.
+2. Routines, most unfulfilled first (the largest share of the target missing,
+   with a longer rolling window breaking a tie), with the remaining amount and a
+   minutes field plus a start/stop timer.
 3. A freshly shuffled list of the remaining next actions.
 
 Every task line has a **Done it now** link. A routine line never does; it logs

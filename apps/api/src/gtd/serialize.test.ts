@@ -14,7 +14,6 @@ function routine(overrides: Partial<RoutineRow> = {}): RoutineRow {
     cadenceUnit: "minutes",
     cadenceEvery: 1,
     cadencePeriod: "week",
-    cadenceStart: "2026-11-23",
     active: true,
     createdAt: new Date("2026-11-01T00:00:00Z"),
     updatedAt: new Date("2026-11-01T00:00:00Z"),
@@ -23,20 +22,20 @@ function routine(overrides: Partial<RoutineRow> = {}): RoutineRow {
 }
 
 describe("toRoutine", () => {
-  it("sums only the logs inside the current week", () => {
+  it("sums only the logs inside the rolling week", () => {
     const parsed = toRoutine(
       routine(),
       [
-        { date: "2026-11-22", amount: 90 },
-        { date: "2026-11-23", amount: 10 },
+        { date: "2026-11-20", amount: 90 },
+        { date: "2026-11-21", amount: 10 },
         { date: "2026-11-27", amount: 5 },
       ],
       "2026-11-27",
     );
 
     expect(parsed.progress).toEqual({
-      periodStart: "2026-11-23",
-      periodEnd: "2026-11-29",
+      periodStart: "2026-11-21",
+      periodEnd: "2026-11-27",
       amount: 15,
       target: 30,
       remaining: 15,
@@ -60,18 +59,18 @@ describe("toRoutine", () => {
     expect(parsed.progress.due).toBe(false);
   });
 
-  it("uses the calendar month for a monthly routine", () => {
+  it("uses a rolling month for a monthly routine", () => {
     const parsed = toRoutine(
       routine({ cadenceAmount: 4, cadencePeriod: "month" }),
       [
-        { date: "2026-10-31", amount: 1 },
+        { date: "2026-10-27", amount: 1 },
         { date: "2026-11-01", amount: 2 },
       ],
       "2026-11-27",
     );
 
-    expect(parsed.progress.periodStart).toBe("2026-11-01");
-    expect(parsed.progress.periodEnd).toBe("2026-11-30");
+    expect(parsed.progress.periodStart).toBe("2026-10-28");
+    expect(parsed.progress.periodEnd).toBe("2026-11-27");
     expect(parsed.progress.amount).toBe(2);
   });
 
@@ -81,7 +80,6 @@ describe("toRoutine", () => {
         cadenceAmount: 60,
         cadenceEvery: 2,
         cadencePeriod: "week",
-        cadenceStart: "2026-11-23",
       }),
       [
         { date: "2026-11-16", amount: 10 },
@@ -90,24 +88,23 @@ describe("toRoutine", () => {
       "2026-12-01",
     );
 
-    expect(parsed.progress.periodStart).toBe("2026-11-23");
-    expect(parsed.progress.periodEnd).toBe("2026-12-06");
+    expect(parsed.progress.periodStart).toBe("2026-11-18");
+    expect(parsed.progress.periodEnd).toBe("2026-12-01");
     expect(parsed.progress.amount).toBe(20);
     expect(parsed.progress.remaining).toBe(40);
   });
 
-  it("covers the calendar year for a yearly routine", () => {
+  it("covers a rolling year for a yearly routine", () => {
     const parsed = toRoutine(
       routine({
         cadenceAmount: 12,
         cadencePeriod: "year",
-        cadenceStart: "2026-01-01",
       }),
       [{ date: "2026-01-01", amount: 5 }],
       "2026-11-27",
     );
 
-    expect(parsed.progress.periodStart).toBe("2026-01-01");
-    expect(parsed.progress.periodEnd).toBe("2026-12-31");
+    expect(parsed.progress.periodStart).toBe("2025-11-28");
+    expect(parsed.progress.periodEnd).toBe("2026-11-27");
   });
 });

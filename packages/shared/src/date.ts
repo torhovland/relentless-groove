@@ -23,29 +23,6 @@ function addDays(date: string, days: number): string {
   return parsed.toISOString().slice(0, 10);
 }
 
-/** Returns the Monday of the week containing `date`. */
-function startOfWeek(date: string): string {
-  const parsed = new Date(`${date}T00:00:00Z`);
-  const weekday = parsed.getUTCDay(); // 0 = Sunday, 1 = Monday, …
-  const offset = weekday === 0 ? -6 : 1 - weekday;
-  parsed.setUTCDate(parsed.getUTCDate() + offset);
-  return parsed.toISOString().slice(0, 10);
-}
-
-/** The first date of the period that contains `date`. */
-function periodStart(date: string, period: Period): string {
-  switch (period) {
-    case "day":
-      return date;
-    case "week":
-      return startOfWeek(date);
-    case "month":
-      return `${date.slice(0, 7)}-01`;
-    case "year":
-      return `${date.slice(0, 4)}-01-01`;
-  }
-}
-
 /** Moves `date` by `count` whole periods in UTC. */
 function addPeriods(date: string, count: number, period: Period): string {
   const parsed = new Date(`${date}T00:00:00Z`);
@@ -66,44 +43,20 @@ function addPeriods(date: string, count: number, period: Period): string {
   return parsed.toISOString().slice(0, 10);
 }
 
-/** Whole periods from `start` to `date`, both of which are period starts. */
-function periodsBetween(start: string, date: string, period: Period): number {
-  const from = new Date(`${start}T00:00:00Z`);
-  const to = new Date(`${date}T00:00:00Z`);
-  const days = Math.round(
-    (to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000),
-  );
-  switch (period) {
-    case "day":
-      return days;
-    case "week":
-      return Math.floor(days / 7);
-    case "month":
-      return (
-        (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
-        (to.getUTCMonth() - from.getUTCMonth())
-      );
-    case "year":
-      return to.getUTCFullYear() - from.getUTCFullYear();
-  }
-}
-
 /**
- * The calendar range of a routine's cadence window around `date`. A window
- * spans `every` periods, counted from the period containing `cadenceStart`, so
- * "every 2 weeks" is a two-week block rather than every other week.
+ * The rolling window of `every` periods that ends on `date`, inclusive. A
+ * weekly routine on 29 November covers the seven days ending that day, a
+ * monthly routine the month ending that day, and a yearly routine the year
+ * ending that day. The window is anchored to the date being measured, not to
+ * the calendar period that contains it.
  */
 export function cadenceRange(
   date: string,
   period: Period,
   every: number,
-  cadenceStart: string,
 ): PeriodRange {
   const step = Math.max(1, Math.trunc(every));
-  const anchor = periodStart(cadenceStart, period);
-  const current = periodStart(date, period);
-  const block = Math.floor(periodsBetween(anchor, current, period) / step);
-  const start = addPeriods(anchor, block * step, period);
-  const end = addDays(addPeriods(start, step, period), -1);
+  const end = date;
+  const start = addDays(addPeriods(end, -step, period), 1);
   return { start, end };
 }

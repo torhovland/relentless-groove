@@ -186,7 +186,6 @@ export const routines = pgTable(
     cadencePeriod: text("cadence_period", { enum: ROUTINE_PERIODS })
       .notNull()
       .default("week"),
-    cadenceStart: text("cadence_start").notNull().default("1970-01-01"),
     active: boolean("active").notNull().default(true),
     ...timestamps,
   },
@@ -201,10 +200,6 @@ export const routines = pgTable(
     check(
       "routines_cadence_period_check",
       sqlInList(table.cadencePeriod, ROUTINE_PERIODS),
-    ),
-    check(
-      "routines_cadence_start_check",
-      sql`length(${table.cadenceStart}) = 10`,
     ),
   ],
 );

@@ -16,19 +16,37 @@ export function cadenceLabel(routine: Routine): string {
   return `${routine.cadenceAmount} ${routine.cadenceUnit} every ${period}`;
 }
 
-/** The most unfulfilled routine first, which is what the routine views ask. */
+/** The share of the target still missing, independent of the unit. */
+function unfulfilledShare(routine: Routine): number {
+  return routine.progress.remaining / routine.progress.target;
+}
+
+function windowLength(routine: Routine): number {
+  const start = Date.parse(`${routine.progress.periodStart}T00:00:00Z`);
+  const end = Date.parse(`${routine.progress.periodEnd}T00:00:00Z`);
+  return end - start;
+}
+
+/**
+ * The most unfulfilled routine first. The share of the target still missing
+ * decides, so units are comparable. When two routines are equally unfulfilled,
+ * the longer rolling window comes first: 15 of 30 minutes over a year is less
+ * fulfilled than 15 of 30 minutes over a week.
+ */
 export function sortByUnfulfilled(routines: readonly Routine[]): Routine[] {
   return [...routines].sort(
     (left, right) =>
-      right.progress.remaining - left.progress.remaining ||
+      unfulfilledShare(right) - unfulfilledShare(left) ||
+      windowLength(right) - windowLength(left) ||
       left.title.localeCompare(right.title),
   );
 }
 
-/** How much of the current cadence target is still missing. */
+/** How much of the rolling window's target is still missing. */
 export function unfulfilledLabel(routine: Routine): string {
   if (routine.progress.complete) {
     return `Done this ${routine.cadencePeriod}`;
   }
-  return `${routine.progress.remaining} ${routine.cadenceUnit} unfulfilled`;
+  const percent = Math.round(unfulfilledShare(routine) * 100);
+  return `${routine.progress.remaining} ${routine.cadenceUnit} unfulfilled (${percent}%)`;
 }

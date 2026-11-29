@@ -13,7 +13,6 @@ function routine(overrides: Partial<Routine> = {}): Routine {
     cadenceUnit: "minutes",
     cadenceEvery: 1,
     cadencePeriod: "week",
-    cadenceStart: "2026-11-23",
     areaId: null,
     projectId: null,
     active: true,

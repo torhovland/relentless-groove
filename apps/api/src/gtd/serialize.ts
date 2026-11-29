@@ -72,15 +72,12 @@ export function toRoutineLog(row: RoutineLogRow): RoutineLog {
 }
 
 /**
- * Sums a routine's logs in the period around `today` and decides whether the
- * cadence is met. Pure so both the dashboard and the routines page get the same
- * answer and the rule can be tested without a database.
+ * Sums a routine's logs in the rolling window that ends on `today` and decides
+ * whether the cadence is met. Pure so both the dashboard and the routines page
+ * get the same answer and the rule can be tested without a database.
  */
 function routineProgress(
-  routine: Pick<
-    RoutineRow,
-    "cadenceAmount" | "cadenceEvery" | "cadencePeriod" | "cadenceStart"
-  >,
+  routine: Pick<RoutineRow, "cadenceAmount" | "cadenceEvery" | "cadencePeriod">,
   logs: ReadonlyArray<Pick<RoutineLogRow, "date" | "amount">>,
   today: string,
 ): RoutineProgress {
@@ -88,7 +85,6 @@ function routineProgress(
     today,
     routine.cadencePeriod,
     routine.cadenceEvery,
-    routine.cadenceStart,
   );
   const amount = logs
     .filter((log) => log.date >= range.start && log.date <= range.end)
@@ -121,7 +117,6 @@ export function toRoutine(
     cadenceUnit: row.cadenceUnit,
     cadenceEvery: row.cadenceEvery,
     cadencePeriod: row.cadencePeriod,
-    cadenceStart: row.cadenceStart,
     areaId: row.areaId,
     projectId: row.projectId,
     active: row.active,

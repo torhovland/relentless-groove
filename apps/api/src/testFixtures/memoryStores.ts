@@ -196,12 +196,7 @@ export function memoryRoutineStore(): RoutineStore {
   const logs: RoutineLog[] = [];
 
   function progress(row: Routine, today: string): Routine["progress"] {
-    const range = cadenceRange(
-      today,
-      row.cadencePeriod,
-      row.cadenceEvery,
-      row.cadenceStart,
-    );
+    const range = cadenceRange(today, row.cadencePeriod, row.cadenceEvery);
     const amount = logs
       .filter(
         (log) =>
@@ -235,7 +230,6 @@ export function memoryRoutineStore(): RoutineStore {
         cadenceUnit: input.cadenceUnit,
         cadenceEvery: input.cadenceEvery,
         cadencePeriod: input.cadencePeriod,
-        cadenceStart: today,
         areaId: input.areaId ?? null,
         projectId: input.projectId ?? null,
         active: input.active ?? true,

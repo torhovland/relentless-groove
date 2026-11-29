@@ -278,7 +278,6 @@ export const dbRoutineStore: RoutineStore = {
         cadenceUnit: input.cadenceUnit,
         cadenceEvery: input.cadenceEvery,
         cadencePeriod: input.cadencePeriod,
-        cadenceStart: today,
         areaId: input.areaId ?? null,
         projectId: input.projectId ?? null,
         active: input.active ?? true,

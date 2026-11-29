@@ -211,8 +211,6 @@ export const routineSchema = z.object({
   /** How many periods one cadence window spans, such as every 2 weeks. */
   cadenceEvery: z.number().int().positive(),
   cadencePeriod: routinePeriodSchema,
-  /** The date the cadence windows are anchored to. */
-  cadenceStart: dateSchema,
   areaId: idSchema.nullable(),
   projectId: idSchema.nullable(),
   active: z.boolean(),
