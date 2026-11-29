@@ -6,7 +6,7 @@ import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { useCurrentUser } from "../CurrentUserProvider";
 import { useNavigate } from "../navigation";
-import { cadenceLabel } from "../routines/cadence";
+import { amountLabel, cadenceLabel } from "../routines/cadence";
 import { CaptureForm } from "../tasks/CaptureForm";
 import { TaskCard } from "../tasks/TaskCard";
 import { localNow, localToday } from "../useToday";
@@ -157,8 +157,11 @@ export function TodayPage() {
                 <div>
                   <p className="text-base font-medium">{routine.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    {cadenceLabel(routine)} · {routine.progress.amount} of{" "}
-                    {routine.progress.target} done this {routine.cadencePeriod}
+                    {cadenceLabel(routine)} ·{" "}
+                    {amountLabel(routine.progress.amount, routine.cadenceUnit)}{" "}
+                    of{" "}
+                    {amountLabel(routine.progress.target, routine.cadenceUnit)}{" "}
+                    done this {routine.cadencePeriod}
                   </p>
                 </div>
                 <Button
