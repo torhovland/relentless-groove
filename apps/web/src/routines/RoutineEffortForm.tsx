@@ -61,23 +61,26 @@ export function RoutineEffortForm({
   return (
     <div className="flex flex-col gap-2">
       <form
-        className="flex flex-col gap-2 sm:flex-row"
+        className="flex flex-col gap-2 sm:flex-row sm:items-end"
         onSubmit={(event) => void logAmount(event)}
       >
-        <Input
-          type="number"
-          min="0"
-          step="any"
-          value={amount}
-          disabled={busy}
-          onChange={(event) => setAmount(event.target.value)}
-          placeholder={`Amount done for ${routine.title}`}
-          aria-label={`Amount done for ${routine.title}`}
-        />
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-muted-foreground">
+          Amount in {routine.cadenceUnit}
+          <Input
+            type="number"
+            min="0"
+            step="any"
+            value={amount}
+            disabled={busy}
+            onChange={(event) => setAmount(event.target.value)}
+            placeholder="e.g. 15"
+          />
+        </label>
         <Button
           type="submit"
           variant="secondary"
-          size="sm"
+          size="md"
+          className="shrink-0 whitespace-nowrap"
           disabled={busy || !Number.isFinite(parsed) || parsed <= 0}
         >
           Log effort
@@ -88,6 +91,7 @@ export function RoutineEffortForm({
           type="button"
           variant={startedAt === null ? "secondary" : "primary"}
           size="sm"
+          className="whitespace-nowrap"
           disabled={busy}
           onClick={() =>
             startedAt === null ? setStartedAt(Date.now()) : void stopTimer()
