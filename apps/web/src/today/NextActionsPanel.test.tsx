@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { Routine, Task } from "@relentless-groove/shared";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ClarifyNextActions } from "./ClarifyNextActions";
+import { NextActionsPanel } from "./NextActionsPanel";
 
 const NOW = { date: "2026-11-29", time: "12:00" };
 
@@ -54,12 +54,12 @@ function routine(overrides: Partial<Routine> = {}): Routine {
   };
 }
 
-describe("ClarifyNextActions", () => {
+describe("NextActionsPanel", () => {
   it("shows the expired calendar item, routines and a done-it-now action", async () => {
     const user = userEvent.setup();
     let completed = 0;
     render(
-      <ClarifyNextActions
+      <NextActionsPanel
         tasks={[
           task({
             id: 1,
@@ -83,11 +83,15 @@ describe("ClarifyNextActions", () => {
         ]}
         now={NOW}
         busy={false}
+        error={null}
         onComplete={() => (completed += 1)}
         onLog={() => Promise.resolve()}
       />,
     );
 
+    expect(
+      screen.getAllByRole("heading", { name: "Next actions" }),
+    ).toHaveLength(1);
     expect(screen.getByText("expired 2 days ago")).toBeDefined();
     const expiredSection = screen.getByText("Expired from the calendar")
       .parentElement as HTMLElement;
@@ -99,5 +103,22 @@ describe("ClarifyNextActions", () => {
       within(expiredSection).getByRole("button", { name: "Done it now" }),
     );
     expect(completed).toBe(1);
+  });
+
+  it("renders nothing when there are no next actions", () => {
+    const { container } = render(
+      <NextActionsPanel
+        tasks={[]}
+        routines={[routine()]}
+        now={NOW}
+        busy={false}
+        error={null}
+        onComplete={() => undefined}
+        onLog={() => Promise.resolve()}
+      />,
+    );
+
+    expect(container.childElementCount).toBe(0);
+    expect(screen.queryByRole("heading", { name: "Next actions" })).toBeNull();
   });
 });

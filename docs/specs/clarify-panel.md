@@ -33,9 +33,10 @@ item. It always works on the oldest item (`createdAt`, ascending).
   defaults to the inbox item's title, existing projects auto-complete, and a
   new project is created when the name does not match one.
 
-## Next-action work list
+## Next actions panel
 
-The same panel lists the work that can be done now:
+After the Clarify panel, Today shows a separate Next actions panel whenever
+there is at least one next action. It lists the work that can be done now:
 
 1. Calendar items whose scheduled date and time have passed, longest expired
    first, with a label such as `expired 2 days ago`.
@@ -52,7 +53,7 @@ minutes or timer effort instead so the cadence progress advances.
 Tasks carry `contexts` (a string array), `delegatedTo` and `scheduledTime`
 (`HH:MM`). `context` mirrors the first tag for clients that predate multiple
 tags. The dashboard adds `nextActions`, `routines`, `contextTags` and
-`delegates` for the panel. The pure ordering and expiry rules live in
-`apps/web/src/clarify/clarify.ts`; the panel is
-`apps/web/src/clarify/ClarifyPanel.tsx` and the work list is
-`apps/web/src/clarify/ClarifyNextActions.tsx`.
+`delegates` for the panels. The pure ordering and expiry rules live in
+`apps/web/src/clarify/clarify.ts`; the clarify panel is
+`apps/web/src/clarify/ClarifyPanel.tsx` and the Next actions panel is
+`apps/web/src/today/NextActionsPanel.tsx`.

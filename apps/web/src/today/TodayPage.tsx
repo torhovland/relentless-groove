@@ -1,26 +1,21 @@
-import {
-  dashboardSchema,
-  taskSchema,
-  type Task,
-} from "@relentless-groove/shared";
+import { dashboardSchema } from "@relentless-groove/shared";
 import { useMemo } from "react";
-import { useAuth } from "../auth";
 import { ClarifyPanel } from "../clarify/ClarifyPanel";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { useCurrentUser } from "../CurrentUserProvider";
-import { requestParsed } from "../fetchAuthed";
 import { useNavigate } from "../navigation";
 import { cadenceLabel } from "../routines/cadence";
 import { CaptureForm } from "../tasks/CaptureForm";
 import { TaskCard } from "../tasks/TaskCard";
 import { localNow, localToday } from "../useToday";
 import { useApiResource } from "../useApiResource";
+import { NextActionsPanel } from "./NextActionsPanel";
+import { useNextActionsWork } from "./useNextActionsWork";
 
 /** The day's actions, due routines and a shortcut into the weekly review. */
 export function TodayPage() {
-  const auth = useAuth();
   const { user } = useCurrentUser();
   const navigate = useNavigate();
   const today = localToday(user?.timezone);
@@ -30,17 +25,7 @@ export function TodayPage() {
     dashboardSchema,
     "Loading today",
   );
-
-  async function complete(task: Task): Promise<void> {
-    await requestParsed(
-      `/api/tasks/${task.id}`,
-      auth,
-      taskSchema,
-      "Completing the task",
-      { method: "PATCH", json: { status: "done" } },
-    );
-    reload();
-  }
+  const work = useNextActionsWork({ date: today, onChanged: reload });
 
   if (loading && data === null) {
     return <p className="text-base text-muted-foreground">Loading today…</p>;
@@ -68,14 +53,22 @@ export function TodayPage() {
         <ClarifyPanel
           key={data.inbox[0]?.id ?? "clarify"}
           inbox={data.inbox}
-          nextActions={data.nextActions}
-          routines={data.routines}
           contextTags={data.contextTags}
           delegates={data.delegates}
           now={now}
           onChanged={reload}
         />
       )}
+
+      <NextActionsPanel
+        tasks={data.nextActions}
+        routines={data.routines}
+        now={now}
+        busy={work.busy}
+        error={work.error}
+        onComplete={work.complete}
+        onLog={work.log}
+      />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card as="section" className="flex flex-col gap-1">
@@ -137,7 +130,7 @@ export function TodayPage() {
                   task={task}
                   projects={[]}
                   areas={[]}
-                  onComplete={() => void complete(task)}
+                  onComplete={() => work.complete(task)}
                 />
               </li>
             ))}
