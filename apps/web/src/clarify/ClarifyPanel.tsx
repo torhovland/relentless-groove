@@ -1,8 +1,4 @@
-import {
-  projectListSchema,
-  type Routine,
-  type Task,
-} from "@relentless-groove/shared";
+import { projectListSchema, type Task } from "@relentless-groove/shared";
 import { Badge } from "../components/Badge";
 import { Card } from "../components/Card";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -10,24 +6,19 @@ import { useApiResource } from "../useApiResource";
 import { oldestInbox } from "./clarify";
 import type { WallClock } from "./clarify";
 import { ClarifyActions } from "./ClarifyActions";
-import { ClarifyNextActions } from "./ClarifyNextActions";
 import { useClarify } from "./useClarify";
 
 export interface ClarifyPanelProps {
   inbox: Task[];
-  nextActions: Task[];
-  routines: Routine[];
   contextTags: string[];
   delegates: string[];
   now: WallClock;
   onChanged: () => void;
 }
 
-/** Clarifies the oldest inbox item and works the list beneath it. */
+/** Clarifies the oldest inbox item. */
 export function ClarifyPanel({
   inbox,
-  nextActions,
-  routines,
   contextTags,
   delegates,
   now,
@@ -73,15 +64,6 @@ export function ClarifyPanel({
       {clarify.error && (
         <p className="text-base text-destructive">Error: {clarify.error}</p>
       )}
-
-      <ClarifyNextActions
-        tasks={nextActions}
-        routines={routines}
-        now={now}
-        busy={clarify.busy}
-        onComplete={clarify.complete}
-        onLog={clarify.log}
-      />
 
       {clarify.confirmingDelete && (
         <ConfirmDialog

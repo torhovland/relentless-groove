@@ -1,16 +1,14 @@
 import {
   deletedSchema,
   projectSchema,
-  routineLogSchema,
   routineSchema,
   taskSchema,
   type Project,
-  type Routine,
   type RoutinePeriod,
   type Task,
 } from "@relentless-groove/shared";
 import { useState } from "react";
-import { useAuth, type AuthState } from "../auth";
+import { useAuth } from "../auth";
 import { requestParsed } from "../fetchAuthed";
 import { parseTags } from "../tasks/TagInput";
 import type { ClarifyActionsProps } from "./ClarifyActions";
@@ -32,16 +30,6 @@ function matchingProject(
   const normalized = name.trim().toLowerCase();
   return projects.find(
     (project) => project.name.trim().toLowerCase() === normalized,
-  );
-}
-
-async function completeTask(auth: AuthState, entry: Task): Promise<void> {
-  await requestParsed(
-    `/api/tasks/${entry.id}`,
-    auth,
-    taskSchema,
-    "Completing the task",
-    { method: "PATCH", json: { status: "done" } },
   );
 }
 
@@ -165,25 +153,6 @@ export function useClarify({
     });
   }
 
-  async function logRoutine(routine: Routine, amount: number): Promise<void> {
-    setBusy(true);
-    setError(null);
-    try {
-      await requestParsed(
-        `/api/routines/${routine.id}/logs?date=${now.date}`,
-        auth,
-        routineLogSchema,
-        "Logging the effort",
-        { method: "POST", json: { amount } },
-      );
-      onChanged();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   const run = (action: () => Promise<void>) => () => void perform(action);
 
   const actions: ClarifyActionsProps = {
@@ -236,7 +205,5 @@ export function useClarify({
       setConfirmingDelete(false);
       void perform(removeTask);
     },
-    complete: (entry: Task) => void perform(() => completeTask(auth, entry)),
-    log: logRoutine,
   };
 }

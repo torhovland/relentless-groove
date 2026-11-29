@@ -14,5 +14,5 @@ The date is the user's local calendar date, so a routine's week is judged in
 their zone rather than the server's.
 
 The Today page uses the same response for its counters, its scheduled actions,
-its due routines and the Clarify panel's work list. The weekly review uses the
-counters, inbox and stalled projects.
+its due routines and the Next actions panel's work list. The weekly review uses
+the counters, inbox and stalled projects.
