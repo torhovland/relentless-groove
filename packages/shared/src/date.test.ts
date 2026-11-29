@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { dateSchema, periodRange } from "./date.js";
+import { cadenceRange, dateSchema, type Period } from "./date.js";
+
+/** A single-period window, which is what cadenceRange means with every = 1. */
+function periodRange(date: string, period: Period) {
+  return cadenceRange(date, period, 1, date);
+}
 
 describe("dateSchema", () => {
   it("accepts a calendar date and rejects other shapes", () => {
@@ -32,6 +37,37 @@ describe("periodRange", () => {
     expect(periodRange("2026-11-01", "week")).toEqual({
       start: "2026-10-26",
       end: "2026-11-01",
+    });
+  });
+
+  it("covers the calendar year", () => {
+    expect(periodRange("2026-11-27", "year")).toEqual({
+      start: "2026-01-01",
+      end: "2026-12-31",
+    });
+  });
+});
+
+describe("cadenceRange", () => {
+  it("spans two weeks from the week that contains the cadence start", () => {
+    expect(cadenceRange("2026-11-27", "week", 2, "2026-11-23")).toEqual({
+      start: "2026-11-23",
+      end: "2026-12-06",
+    });
+    expect(cadenceRange("2026-12-07", "week", 2, "2026-11-23")).toEqual({
+      start: "2026-12-07",
+      end: "2026-12-20",
+    });
+  });
+
+  it("spans whole months and years from the cadence start", () => {
+    expect(cadenceRange("2027-02-15", "month", 3, "2026-11-01")).toEqual({
+      start: "2027-02-01",
+      end: "2027-04-30",
+    });
+    expect(cadenceRange("2029-06-01", "year", 2, "2026-01-01")).toEqual({
+      start: "2028-01-01",
+      end: "2029-12-31",
     });
   });
 });

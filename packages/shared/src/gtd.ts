@@ -23,7 +23,7 @@ export const projectStatusSchema = z.enum(["active", "someday", "done"]);
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 
 /** How often a routine should be worked on. */
-const routinePeriodSchema = z.enum(["day", "week", "month"]);
+const routinePeriodSchema = z.enum(["day", "week", "month", "year"]);
 
 export type RoutinePeriod = z.infer<typeof routinePeriodSchema>;
 
@@ -41,6 +41,14 @@ const optionalDateSchema = dateSchema.nullable().optional();
 
 const titleSchema = z.string().trim().min(1, "A title is required").max(200);
 const notesSchema = z.string().trim().max(10_000).nullable();
+
+/** One context tag such as `@home` or `@Byen`. */
+const contextTagSchema = z.string().trim().min(1).max(100);
+
+/** A local wall-clock time in `HH:MM` form, used by calendar items. */
+const wallTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Expected an HH:MM time");
 
 const areaSchema = z.object({
   id: idSchema,
@@ -121,11 +129,18 @@ export const taskSchema = z.object({
   title: z.string(),
   notes: z.string().nullable(),
   status: taskStatusSchema,
+  /** The first context tag, kept for clients that predate multiple tags. */
   context: z.string().nullable(),
+  /** Every context tag on the task, such as `["@home", "@phone"]`. */
+  contexts: z.array(z.string()),
+  /** The person a waiting-for item was delegated to. */
+  delegatedTo: z.string().nullable(),
   projectId: idSchema.nullable(),
   areaId: idSchema.nullable(),
   dueDate: dateSchema.nullable(),
   scheduledDate: dateSchema.nullable(),
+  /** The local wall-clock time of a calendar item. */
+  scheduledTime: wallTimeSchema.nullable(),
   completedAt: z.string().datetime().nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
@@ -137,11 +152,14 @@ export const taskCreateSchema = z.object({
   title: titleSchema,
   notes: notesSchema.optional(),
   status: taskStatusSchema.default("inbox"),
-  context: z.string().trim().max(100).nullable().optional(),
+  context: contextTagSchema.nullable().optional(),
+  contexts: z.array(contextTagSchema).max(20).optional(),
+  delegatedTo: z.string().trim().max(200).nullable().optional(),
   projectId: optionalIdSchema,
   areaId: optionalIdSchema,
   dueDate: optionalDateSchema,
   scheduledDate: optionalDateSchema,
+  scheduledTime: wallTimeSchema.nullable().optional(),
 });
 
 export type TaskCreate = z.infer<typeof taskCreateSchema>;
@@ -151,11 +169,14 @@ export const taskUpdateSchema = z
     title: titleSchema.optional(),
     notes: notesSchema.optional(),
     status: taskStatusSchema.optional(),
-    context: z.string().trim().max(100).nullable().optional(),
+    context: contextTagSchema.nullable().optional(),
+    contexts: z.array(contextTagSchema).max(20).optional(),
+    delegatedTo: z.string().trim().max(200).nullable().optional(),
     projectId: optionalIdSchema,
     areaId: optionalIdSchema,
     dueDate: optionalDateSchema,
     scheduledDate: optionalDateSchema,
+    scheduledTime: wallTimeSchema.nullable().optional(),
   })
   .refine(
     (value) => Object.values(value).some((entry) => entry !== undefined),
@@ -172,6 +193,8 @@ const routineProgressSchema = z.object({
   periodEnd: dateSchema,
   amount: z.number(),
   target: z.number().positive(),
+  /** How much of the target is still missing; never negative. */
+  remaining: z.number(),
   complete: z.boolean(),
   /** Not complete and the current period is under way. */
   due: z.boolean(),
@@ -185,7 +208,11 @@ export const routineSchema = z.object({
   notes: z.string().nullable(),
   cadenceAmount: z.number().positive(),
   cadenceUnit: routineUnitSchema,
+  /** How many periods one cadence window spans, such as every 2 weeks. */
+  cadenceEvery: z.number().int().positive(),
   cadencePeriod: routinePeriodSchema,
+  /** The date the cadence windows are anchored to. */
+  cadenceStart: dateSchema,
   areaId: idSchema.nullable(),
   projectId: idSchema.nullable(),
   active: z.boolean(),
@@ -201,6 +228,7 @@ export const routineCreateSchema = z.object({
   notes: notesSchema.optional(),
   cadenceAmount: z.number().positive().max(100_000),
   cadenceUnit: routineUnitSchema.default("minutes"),
+  cadenceEvery: z.number().int().positive().max(100).default(1),
   cadencePeriod: routinePeriodSchema.default("week"),
   areaId: optionalIdSchema,
   projectId: optionalIdSchema,
@@ -215,6 +243,7 @@ export const routineUpdateSchema = z
     notes: notesSchema.optional(),
     cadenceAmount: z.number().positive().max(100_000).optional(),
     cadenceUnit: routineUnitSchema.optional(),
+    cadenceEvery: z.number().int().positive().max(100).optional(),
     cadencePeriod: routinePeriodSchema.optional(),
     areaId: optionalIdSchema,
     projectId: optionalIdSchema,
@@ -268,7 +297,13 @@ export const dashboardSchema = z.object({
   inbox: z.array(taskSchema),
   today: z.array(taskSchema),
   waiting: z.array(taskSchema),
+  nextActions: z.array(taskSchema),
+  routines: z.array(routineSchema),
   routinesDue: z.array(routineSchema),
+  /** Every context tag already used, for the clarify autocomplete. */
+  contextTags: z.array(z.string()),
+  /** Every person a waiting-for item is assigned to, for autocomplete. */
+  delegates: z.array(z.string()),
   counts: z.object({
     inbox: z.number().int(),
     next: z.number().int(),

@@ -1,26 +1,22 @@
 import {
   dashboardSchema,
   taskSchema,
-  type Routine,
   type Task,
 } from "@relentless-groove/shared";
+import { useMemo } from "react";
 import { useAuth } from "../auth";
+import { ClarifyPanel } from "../clarify/ClarifyPanel";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { useCurrentUser } from "../CurrentUserProvider";
 import { requestParsed } from "../fetchAuthed";
 import { useNavigate } from "../navigation";
+import { cadenceLabel } from "../routines/cadence";
 import { CaptureForm } from "../tasks/CaptureForm";
 import { TaskCard } from "../tasks/TaskCard";
-import { localToday } from "../useToday";
+import { localNow, localToday } from "../useToday";
 import { useApiResource } from "../useApiResource";
-
-function cadenceLabel(routine: Routine): string {
-  const unit = routine.cadenceUnit;
-  const period = routine.cadencePeriod;
-  return `${routine.cadenceAmount} ${unit} every ${period}`;
-}
 
 /** The day's actions, due routines and a shortcut into the weekly review. */
 export function TodayPage() {
@@ -28,6 +24,7 @@ export function TodayPage() {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
   const today = localToday(user?.timezone);
+  const now = useMemo(() => localNow(user?.timezone), [user?.timezone]);
   const { data, loading, error, reload } = useApiResource(
     `/api/dashboard?date=${today}`,
     dashboardSchema,
@@ -66,6 +63,19 @@ export function TodayPage() {
         <h2 className="text-xl font-semibold">Capture</h2>
         <CaptureForm onCaptured={reload} />
       </Card>
+
+      {data.inbox.length > 0 && (
+        <ClarifyPanel
+          key={data.inbox[0]?.id ?? "clarify"}
+          inbox={data.inbox}
+          nextActions={data.nextActions}
+          routines={data.routines}
+          contextTags={data.contextTags}
+          delegates={data.delegates}
+          now={now}
+          onChanged={reload}
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card as="section" className="flex flex-col gap-1">

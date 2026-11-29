@@ -8,7 +8,7 @@ export const dateSchema = z
 export type DateKey = z.infer<typeof dateSchema>;
 
 /** A routine's cadence period. */
-export type Period = "day" | "week" | "month";
+export type Period = "day" | "week" | "month" | "year";
 
 /** The first and last calendar date of a routine period. */
 export interface PeriodRange {
@@ -32,25 +32,78 @@ function startOfWeek(date: string): string {
   return parsed.toISOString().slice(0, 10);
 }
 
-/**
- * The calendar range a routine period covers around `date`:
- * the day itself, the Monday–Sunday week, or the calendar month.
- */
-export function periodRange(date: string, period: Period): PeriodRange {
+/** The first date of the period that contains `date`. */
+function periodStart(date: string, period: Period): string {
   switch (period) {
     case "day":
-      return { start: date, end: date };
-    case "week": {
-      const start = startOfWeek(date);
-      return { start, end: addDays(start, 6) };
-    }
-    case "month": {
-      const start = `${date.slice(0, 7)}-01`;
-      const year = Number(date.slice(0, 4));
-      const month = Number(date.slice(5, 7));
-      // Day 0 of the next month is the last day of this one.
-      const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-      return { start, end };
-    }
+      return date;
+    case "week":
+      return startOfWeek(date);
+    case "month":
+      return `${date.slice(0, 7)}-01`;
+    case "year":
+      return `${date.slice(0, 4)}-01-01`;
   }
+}
+
+/** Moves `date` by `count` whole periods in UTC. */
+function addPeriods(date: string, count: number, period: Period): string {
+  const parsed = new Date(`${date}T00:00:00Z`);
+  switch (period) {
+    case "day":
+      parsed.setUTCDate(parsed.getUTCDate() + count);
+      break;
+    case "week":
+      parsed.setUTCDate(parsed.getUTCDate() + count * 7);
+      break;
+    case "month":
+      parsed.setUTCMonth(parsed.getUTCMonth() + count);
+      break;
+    case "year":
+      parsed.setUTCFullYear(parsed.getUTCFullYear() + count);
+      break;
+  }
+  return parsed.toISOString().slice(0, 10);
+}
+
+/** Whole periods from `start` to `date`, both of which are period starts. */
+function periodsBetween(start: string, date: string, period: Period): number {
+  const from = new Date(`${start}T00:00:00Z`);
+  const to = new Date(`${date}T00:00:00Z`);
+  const days = Math.round(
+    (to.getTime() - from.getTime()) / (24 * 60 * 60 * 1000),
+  );
+  switch (period) {
+    case "day":
+      return days;
+    case "week":
+      return Math.floor(days / 7);
+    case "month":
+      return (
+        (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+        (to.getUTCMonth() - from.getUTCMonth())
+      );
+    case "year":
+      return to.getUTCFullYear() - from.getUTCFullYear();
+  }
+}
+
+/**
+ * The calendar range of a routine's cadence window around `date`. A window
+ * spans `every` periods, counted from the period containing `cadenceStart`, so
+ * "every 2 weeks" is a two-week block rather than every other week.
+ */
+export function cadenceRange(
+  date: string,
+  period: Period,
+  every: number,
+  cadenceStart: string,
+): PeriodRange {
+  const step = Math.max(1, Math.trunc(every));
+  const anchor = periodStart(cadenceStart, period);
+  const current = periodStart(date, period);
+  const block = Math.floor(periodsBetween(anchor, current, period) / step);
+  const start = addPeriods(anchor, block * step, period);
+  const end = addDays(addPeriods(start, step, period), -1);
+  return { start, end };
 }

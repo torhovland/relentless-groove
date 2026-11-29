@@ -1,5 +1,5 @@
 import {
-  periodRange,
+  cadenceRange,
   type Area,
   type Project,
   type Routine,
@@ -47,10 +47,13 @@ export function toTask(row: TaskRow): Task {
     notes: row.notes,
     status: row.status,
     context: row.context,
+    contexts: row.contexts,
+    delegatedTo: row.delegatedTo,
     projectId: row.projectId,
     areaId: row.areaId,
     dueDate: row.dueDate,
     scheduledDate: row.scheduledDate,
+    scheduledTime: row.scheduledTime,
     completedAt: row.completedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -74,21 +77,32 @@ export function toRoutineLog(row: RoutineLogRow): RoutineLog {
  * answer and the rule can be tested without a database.
  */
 function routineProgress(
-  routine: Pick<RoutineRow, "cadenceAmount" | "cadencePeriod">,
+  routine: Pick<
+    RoutineRow,
+    "cadenceAmount" | "cadenceEvery" | "cadencePeriod" | "cadenceStart"
+  >,
   logs: ReadonlyArray<Pick<RoutineLogRow, "date" | "amount">>,
   today: string,
 ): RoutineProgress {
-  const range = periodRange(today, routine.cadencePeriod);
+  const range = cadenceRange(
+    today,
+    routine.cadencePeriod,
+    routine.cadenceEvery,
+    routine.cadenceStart,
+  );
   const amount = logs
     .filter((log) => log.date >= range.start && log.date <= range.end)
     .reduce((total, log) => total + log.amount, 0);
-  const complete = amount >= routine.cadenceAmount;
+  const rounded = Math.round(amount * 100) / 100;
+  const complete = rounded >= routine.cadenceAmount;
 
   return {
     periodStart: range.start,
     periodEnd: range.end,
-    amount: Math.round(amount * 100) / 100,
+    amount: rounded,
     target: routine.cadenceAmount,
+    remaining:
+      Math.round(Math.max(0, routine.cadenceAmount - rounded) * 100) / 100,
     complete,
     due: !complete,
   };
@@ -105,7 +119,9 @@ export function toRoutine(
     notes: row.notes,
     cadenceAmount: row.cadenceAmount,
     cadenceUnit: row.cadenceUnit,
+    cadenceEvery: row.cadenceEvery,
     cadencePeriod: row.cadencePeriod,
+    cadenceStart: row.cadenceStart,
     areaId: row.areaId,
     projectId: row.projectId,
     active: row.active,

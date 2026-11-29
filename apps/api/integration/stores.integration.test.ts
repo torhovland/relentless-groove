@@ -95,6 +95,7 @@ describe("database stores", () => {
         title: "Study Spanish",
         cadenceAmount: 30,
         cadenceUnit: "minutes",
+        cadenceEvery: 1,
         cadencePeriod: "week",
       },
       "2026-11-27",

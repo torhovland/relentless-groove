@@ -26,6 +26,24 @@ import type {
   TaskStore,
 } from "./stores.js";
 
+/**
+ * The tag list a task write means. A client that predates multiple tags sends
+ * only `context`; a current client sends `contexts`, and the first tag is
+ * mirrored into `context` so both readers see the same value.
+ */
+function writtenContexts(input: {
+  context?: string | null | undefined;
+  contexts?: string[] | undefined;
+}): string[] | undefined {
+  if (input.contexts !== undefined) {
+    return input.contexts;
+  }
+  if (input.context === undefined) {
+    return undefined;
+  }
+  return input.context === null || input.context === "" ? [] : [input.context];
+}
+
 export const dbAreaStore: AreaStore = {
   async list(userId) {
     const rows = await db
@@ -160,6 +178,7 @@ export const dbTaskStore: TaskStore = {
   },
 
   async create(userId, input) {
+    const contexts = writtenContexts(input) ?? [];
     const [row] = await db
       .insert(tasks)
       .values({
@@ -167,11 +186,14 @@ export const dbTaskStore: TaskStore = {
         title: input.title,
         notes: input.notes ?? null,
         status: input.status,
-        context: input.context ?? null,
+        context: contexts[0] ?? null,
+        contexts,
+        delegatedTo: input.delegatedTo ?? null,
         projectId: input.projectId ?? null,
         areaId: input.areaId ?? null,
         dueDate: input.dueDate ?? null,
         scheduledDate: input.scheduledDate ?? null,
+        scheduledTime: input.scheduledTime ?? null,
         completedAt: input.status === "done" ? new Date() : null,
       })
       .returning();
@@ -185,12 +207,22 @@ export const dbTaskStore: TaskStore = {
     const values: Partial<NewTaskRow> = { updatedAt: new Date() };
     if (input.title !== undefined) values.title = input.title;
     if (input.notes !== undefined) values.notes = input.notes;
-    if (input.context !== undefined) values.context = input.context;
+    if (input.contexts !== undefined || input.context !== undefined) {
+      const contexts = writtenContexts(input) ?? [];
+      values.contexts = contexts;
+      values.context = contexts[0] ?? null;
+    }
+    if (input.delegatedTo !== undefined) {
+      values.delegatedTo = input.delegatedTo;
+    }
     if (input.projectId !== undefined) values.projectId = input.projectId;
     if (input.areaId !== undefined) values.areaId = input.areaId;
     if (input.dueDate !== undefined) values.dueDate = input.dueDate;
     if (input.scheduledDate !== undefined) {
       values.scheduledDate = input.scheduledDate;
+    }
+    if (input.scheduledTime !== undefined) {
+      values.scheduledTime = input.scheduledTime;
     }
     if (input.status !== undefined) {
       values.status = input.status;
@@ -244,7 +276,9 @@ export const dbRoutineStore: RoutineStore = {
         notes: input.notes ?? null,
         cadenceAmount: input.cadenceAmount,
         cadenceUnit: input.cadenceUnit,
+        cadenceEvery: input.cadenceEvery,
         cadencePeriod: input.cadencePeriod,
+        cadenceStart: today,
         areaId: input.areaId ?? null,
         projectId: input.projectId ?? null,
         active: input.active ?? true,
@@ -265,6 +299,9 @@ export const dbRoutineStore: RoutineStore = {
     }
     if (input.cadenceUnit !== undefined) {
       values.cadenceUnit = input.cadenceUnit;
+    }
+    if (input.cadenceEvery !== undefined) {
+      values.cadenceEvery = input.cadenceEvery;
     }
     if (input.cadencePeriod !== undefined) {
       values.cadencePeriod = input.cadencePeriod;

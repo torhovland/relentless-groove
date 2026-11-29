@@ -13,6 +13,7 @@ import { Card } from "../components/Card";
 import { requestParsed } from "../fetchAuthed";
 import { TaskCard } from "../tasks/TaskCard";
 import { TaskForm } from "../tasks/TaskForm";
+import { taskTags } from "../tasks/taskTags";
 import { useApiResource } from "../useApiResource";
 
 /** Every actionable item, grouped by the context it needs. */
@@ -68,7 +69,12 @@ export function NextActionsPage() {
   }
 
   const contexts = [
-    ...new Set(list.map((task) => task.context ?? "No context")),
+    ...new Set(
+      list.flatMap((task) => {
+        const tags = taskTags(task);
+        return tags.length > 0 ? tags : ["No context"];
+      }),
+    ),
   ];
 
   return (
@@ -86,6 +92,9 @@ export function NextActionsPage() {
           status="next"
           projects={projectList}
           areas={areaList}
+          contextSuggestions={contexts.filter(
+            (context) => context !== "No context",
+          )}
           submitLabel="Add next action"
           onCreated={tasks.reload}
         />
@@ -96,9 +105,10 @@ export function NextActionsPage() {
       )}
 
       {contexts.map((context) => {
-        const group = list.filter(
-          (task) => (task.context ?? "No context") === context,
-        );
+        const group = list.filter((task) => {
+          const tags = taskTags(task);
+          return (tags.length > 0 ? tags : ["No context"]).includes(context);
+        });
         return (
           <Card as="section" key={context} className="flex flex-col gap-3">
             <h2 className="text-xl font-semibold">{context}</h2>

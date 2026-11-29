@@ -1,6 +1,6 @@
 import {
+  cadenceRange,
   dateSchema,
-  periodRange,
   type Area,
   type AreaCreate,
   type AreaUpdate,
@@ -29,6 +29,20 @@ const NOW = "2026-11-27T09:00:00.000Z";
 
 function nextId(rows: { id: number }[]): number {
   return rows.reduce((max, row) => Math.max(max, row.id), 0) + 1;
+}
+
+/** Mirrors the production store's `contexts`/`context` compatibility rule. */
+function writtenContexts(input: {
+  context?: string | null | undefined;
+  contexts?: string[] | undefined;
+}): string[] | undefined {
+  if (input.contexts !== undefined) {
+    return input.contexts;
+  }
+  if (input.context === undefined) {
+    return undefined;
+  }
+  return input.context === null || input.context === "" ? [] : [input.context];
 }
 
 export function memoryAreaStore(): AreaStore {
@@ -119,16 +133,20 @@ export function memoryTaskStore(): TaskStore {
         ),
       ),
     create: (_userId, input: TaskCreate) => {
+      const contexts = writtenContexts(input) ?? [];
       const task: Task = {
         id: nextId(rows),
         title: input.title,
         notes: input.notes ?? null,
         status: input.status,
-        context: input.context ?? null,
+        context: contexts[0] ?? null,
+        contexts,
+        delegatedTo: input.delegatedTo ?? null,
         projectId: input.projectId ?? null,
         areaId: input.areaId ?? null,
         dueDate: input.dueDate ?? null,
         scheduledDate: input.scheduledDate ?? null,
+        scheduledTime: input.scheduledTime ?? null,
         completedAt: input.status === "done" ? NOW : null,
         createdAt: NOW,
         updatedAt: NOW,
@@ -141,12 +159,22 @@ export function memoryTaskStore(): TaskStore {
       if (!task) return Promise.resolve(null);
       if (input.title !== undefined) task.title = input.title;
       if (input.notes !== undefined) task.notes = input.notes;
-      if (input.context !== undefined) task.context = input.context;
+      if (input.contexts !== undefined || input.context !== undefined) {
+        const contexts = writtenContexts(input) ?? [];
+        task.contexts = contexts;
+        task.context = contexts[0] ?? null;
+      }
+      if (input.delegatedTo !== undefined) {
+        task.delegatedTo = input.delegatedTo;
+      }
       if (input.projectId !== undefined) task.projectId = input.projectId;
       if (input.areaId !== undefined) task.areaId = input.areaId;
       if (input.dueDate !== undefined) task.dueDate = input.dueDate;
       if (input.scheduledDate !== undefined) {
         task.scheduledDate = input.scheduledDate;
+      }
+      if (input.scheduledTime !== undefined) {
+        task.scheduledTime = input.scheduledTime;
       }
       if (input.status !== undefined) {
         task.status = input.status;
@@ -168,7 +196,12 @@ export function memoryRoutineStore(): RoutineStore {
   const logs: RoutineLog[] = [];
 
   function progress(row: Routine, today: string): Routine["progress"] {
-    const range = periodRange(today, row.cadencePeriod);
+    const range = cadenceRange(
+      today,
+      row.cadencePeriod,
+      row.cadenceEvery,
+      row.cadenceStart,
+    );
     const amount = logs
       .filter(
         (log) =>
@@ -182,6 +215,7 @@ export function memoryRoutineStore(): RoutineStore {
       periodEnd: range.end,
       amount,
       target: row.cadenceAmount,
+      remaining: Math.max(0, row.cadenceAmount - amount),
       complete: amount >= row.cadenceAmount,
       due: amount < row.cadenceAmount,
     };
@@ -199,7 +233,9 @@ export function memoryRoutineStore(): RoutineStore {
         notes: input.notes ?? null,
         cadenceAmount: input.cadenceAmount,
         cadenceUnit: input.cadenceUnit,
+        cadenceEvery: input.cadenceEvery,
         cadencePeriod: input.cadencePeriod,
+        cadenceStart: today,
         areaId: input.areaId ?? null,
         projectId: input.projectId ?? null,
         active: input.active ?? true,
@@ -208,6 +244,7 @@ export function memoryRoutineStore(): RoutineStore {
           periodEnd: today,
           amount: 0,
           target: input.cadenceAmount,
+          remaining: input.cadenceAmount,
           complete: false,
           due: true,
         },
@@ -230,6 +267,9 @@ export function memoryRoutineStore(): RoutineStore {
       }
       if (input.cadenceUnit !== undefined)
         routine.cadenceUnit = input.cadenceUnit;
+      if (input.cadenceEvery !== undefined) {
+        routine.cadenceEvery = input.cadenceEvery;
+      }
       if (input.cadencePeriod !== undefined) {
         routine.cadencePeriod = input.cadencePeriod;
       }

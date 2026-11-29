@@ -15,16 +15,13 @@ import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { Input } from "../components/Input";
 import { useCurrentUser } from "../CurrentUserProvider";
 import { requestParsed } from "../fetchAuthed";
 import { localToday } from "../useToday";
 import { useApiResource } from "../useApiResource";
+import { cadenceLabel, sortByUnfulfilled, unfulfilledLabel } from "./cadence";
 import { RoutineCreateForm } from "./RoutineCreateForm";
-
-function cadenceLabel(routine: Routine): string {
-  return `${routine.cadenceAmount} ${routine.cadenceUnit} every ${routine.cadencePeriod}`;
-}
+import { RoutineEffortForm } from "./RoutineEffortForm";
 
 interface RoutineCardProps {
   routine: Routine;
@@ -45,7 +42,6 @@ function RoutineCard({
   onToggle,
   onDelete,
 }: RoutineCardProps) {
-  const [amount, setAmount] = useState("");
   const [confirming, setConfirming] = useState(false);
   const area = areas.find((entry) => entry.id === routine.areaId);
   const project = projects.find((entry) => entry.id === routine.projectId);
@@ -53,16 +49,6 @@ function RoutineCard({
     100,
     Math.round((routine.progress.amount / routine.progress.target) * 100),
   );
-  const parsedAmount = Number(amount);
-
-  async function logEffort(event: React.FormEvent): Promise<void> {
-    event.preventDefault();
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || busy) {
-      return;
-    }
-    await onLog(routine, parsedAmount);
-    setAmount("");
-  }
 
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-card p-4">
@@ -81,7 +67,7 @@ function RoutineCard({
             <Badge variant="accent">Done this {routine.cadencePeriod}</Badge>
           )}
           {routine.active && routine.progress.due && (
-            <Badge variant="danger">Due</Badge>
+            <Badge variant="danger">{unfulfilledLabel(routine)}</Badge>
           )}
         </div>
       </div>
@@ -114,28 +100,7 @@ function RoutineCard({
         </p>
       </div>
 
-      <form
-        className="flex flex-col gap-2 sm:flex-row"
-        onSubmit={(event) => void logEffort(event)}
-      >
-        <Input
-          type="number"
-          min="0"
-          step="any"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          placeholder={`Amount in ${routine.cadenceUnit}`}
-          aria-label={`Amount completed for ${routine.title}`}
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          size="md"
-          disabled={busy || !Number.isFinite(parsedAmount) || parsedAmount <= 0}
-        >
-          Log effort
-        </Button>
-      </form>
+      <RoutineEffortForm routine={routine} busy={busy} onLog={onLog} />
 
       <div className="flex flex-wrap gap-2">
         <Button
@@ -177,7 +142,7 @@ function RoutineCard({
   );
 }
 
-/** Recurring commitments with a cadence, such as 30 minutes every week. */
+/** Routine commitments with a cadence, such as 30 minutes every week. */
 export function RoutinesPage() {
   const auth = useAuth();
   const { user } = useCurrentUser();
@@ -196,7 +161,7 @@ export function RoutinesPage() {
     "Loading projects",
   );
 
-  const routineList = routines.data?.routines ?? [];
+  const routineList = sortByUnfulfilled(routines.data?.routines ?? []);
   const areaList = areas.data?.areas ?? [];
   const projectList = projects.data?.projects ?? [];
 

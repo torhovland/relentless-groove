@@ -14,7 +14,7 @@ import { Select } from "../components/Select";
 import { requestParsed } from "../fetchAuthed";
 
 const UNITS: RoutineUnit[] = ["minutes", "hours", "sessions", "items"];
-const PERIODS: RoutinePeriod[] = ["day", "week", "month"];
+const PERIODS: RoutinePeriod[] = ["day", "week", "month", "year"];
 
 interface RoutineCreateFormProps {
   today: string;
@@ -34,6 +34,7 @@ export function RoutineCreateForm({
   const [title, setTitle] = useState("");
   const [cadenceAmount, setCadenceAmount] = useState("30");
   const [cadenceUnit, setCadenceUnit] = useState<RoutineUnit>("minutes");
+  const [cadenceEvery, setCadenceEvery] = useState("1");
   const [cadencePeriod, setCadencePeriod] = useState<RoutinePeriod>("week");
   const [areaId, setAreaId] = useState("");
   const [projectId, setProjectId] = useState("");
@@ -43,7 +44,11 @@ export function RoutineCreateForm({
   async function createRoutine(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     const amount = Number(cadenceAmount);
+    const every = Number(cadenceEvery);
     if (title.trim() === "" || !Number.isFinite(amount) || amount <= 0) {
+      return;
+    }
+    if (!Number.isFinite(every) || every < 1) {
       return;
     }
     setBusy(true);
@@ -60,6 +65,7 @@ export function RoutineCreateForm({
             title: title.trim(),
             cadenceAmount: amount,
             cadenceUnit,
+            cadenceEvery: every,
             cadencePeriod,
             areaId: areaId === "" ? null : Number(areaId),
             projectId: projectId === "" ? null : Number(projectId),
@@ -98,6 +104,16 @@ export function RoutineCreateForm({
             step="any"
             value={cadenceAmount}
             onChange={(event) => setCadenceAmount(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+          Every
+          <Input
+            type="number"
+            min="1"
+            step="1"
+            value={cadenceEvery}
+            onChange={(event) => setCadenceEvery(event.target.value)}
           />
         </label>
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">

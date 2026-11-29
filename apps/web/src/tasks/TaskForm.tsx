@@ -11,11 +11,13 @@ import { Input } from "../components/Input";
 import { Select } from "../components/Select";
 import { Textarea } from "../components/Textarea";
 import { requestParsed } from "../fetchAuthed";
+import { parseTags, TagInput } from "./TagInput";
 
 interface TaskFormProps {
   status: TaskStatus;
   projects: Project[];
   areas: Area[];
+  contextSuggestions: string[];
   onCreated: () => void;
   /** The form's submit label, such as "Add next action". */
   submitLabel: string;
@@ -26,6 +28,7 @@ export function TaskForm({
   status,
   projects,
   areas,
+  contextSuggestions,
   onCreated,
   submitLabel,
 }: TaskFormProps) {
@@ -36,6 +39,7 @@ export function TaskForm({
   const [areaId, setAreaId] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
+  const [scheduledTime, setScheduledTime] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,11 +57,12 @@ export function TaskForm({
         json: {
           title: title.trim(),
           status,
-          context: context.trim() === "" ? null : context.trim(),
+          contexts: parseTags(context),
           projectId: projectId === "" ? null : Number(projectId),
           areaId: areaId === "" ? null : Number(areaId),
           dueDate: dueDate === "" ? null : dueDate,
           scheduledDate: scheduledDate === "" ? null : scheduledDate,
+          scheduledTime: scheduledTime === "" ? null : scheduledTime,
           notes: notes.trim() === "" ? null : notes.trim(),
         },
       });
@@ -67,6 +72,7 @@ export function TaskForm({
       setAreaId("");
       setDueDate("");
       setScheduledDate("");
+      setScheduledTime("");
       setNotes("");
       onCreated();
     } catch (err: unknown) {
@@ -90,14 +96,14 @@ export function TaskForm({
         />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Context
-          <Input
+        <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+          <span>Context tags</span>
+          <TagInput
             value={context}
-            onChange={(event) => setContext(event.target.value)}
-            placeholder="@phone"
+            onChange={setContext}
+            suggestions={contextSuggestions}
           />
-        </label>
+        </div>
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">
           Project
           <Select
@@ -135,11 +141,19 @@ export function TaskForm({
           />
         </label>
         <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Scheduled
+          Scheduled date
           <Input
             type="date"
             value={scheduledDate}
             onChange={(event) => setScheduledDate(event.target.value)}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+          Calendar time
+          <Input
+            type="time"
+            value={scheduledTime}
+            onChange={(event) => setScheduledTime(event.target.value)}
           />
         </label>
       </div>

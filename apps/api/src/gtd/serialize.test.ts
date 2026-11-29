@@ -12,7 +12,9 @@ function routine(overrides: Partial<RoutineRow> = {}): RoutineRow {
     notes: null,
     cadenceAmount: 30,
     cadenceUnit: "minutes",
+    cadenceEvery: 1,
     cadencePeriod: "week",
+    cadenceStart: "2026-11-23",
     active: true,
     createdAt: new Date("2026-11-01T00:00:00Z"),
     updatedAt: new Date("2026-11-01T00:00:00Z"),
@@ -37,6 +39,7 @@ describe("toRoutine", () => {
       periodEnd: "2026-11-29",
       amount: 15,
       target: 30,
+      remaining: 15,
       complete: false,
       due: true,
     });
@@ -70,5 +73,41 @@ describe("toRoutine", () => {
     expect(parsed.progress.periodStart).toBe("2026-11-01");
     expect(parsed.progress.periodEnd).toBe("2026-11-30");
     expect(parsed.progress.amount).toBe(2);
+  });
+
+  it("uses a multi-period window and reports the remaining amount", () => {
+    const parsed = toRoutine(
+      routine({
+        cadenceAmount: 60,
+        cadenceEvery: 2,
+        cadencePeriod: "week",
+        cadenceStart: "2026-11-23",
+      }),
+      [
+        { date: "2026-11-16", amount: 10 },
+        { date: "2026-11-23", amount: 20 },
+      ],
+      "2026-12-01",
+    );
+
+    expect(parsed.progress.periodStart).toBe("2026-11-23");
+    expect(parsed.progress.periodEnd).toBe("2026-12-06");
+    expect(parsed.progress.amount).toBe(20);
+    expect(parsed.progress.remaining).toBe(40);
+  });
+
+  it("covers the calendar year for a yearly routine", () => {
+    const parsed = toRoutine(
+      routine({
+        cadenceAmount: 12,
+        cadencePeriod: "year",
+        cadenceStart: "2026-01-01",
+      }),
+      [{ date: "2026-01-01", amount: 5 }],
+      "2026-11-27",
+    );
+
+    expect(parsed.progress.periodStart).toBe("2026-01-01");
+    expect(parsed.progress.periodEnd).toBe("2026-12-31");
   });
 });
