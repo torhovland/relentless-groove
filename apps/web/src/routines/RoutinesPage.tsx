@@ -19,7 +19,12 @@ import { useCurrentUser } from "../CurrentUserProvider";
 import { requestParsed } from "../fetchAuthed";
 import { localToday } from "../useToday";
 import { useApiResource } from "../useApiResource";
-import { cadenceLabel, sortByUnfulfilled, unfulfilledLabel } from "./cadence";
+import {
+  amountLabel,
+  cadenceLabel,
+  sortByUnfulfilled,
+  unfulfilledLabel,
+} from "./cadence";
 import { RoutineCreateForm } from "./RoutineCreateForm";
 import { RoutineEffortForm } from "./RoutineEffortForm";
 
@@ -75,8 +80,9 @@ function RoutineCard({
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between text-sm text-muted-foreground">
           <span>
-            {routine.progress.amount} / {routine.progress.target}{" "}
-            {routine.cadenceUnit} this {routine.cadencePeriod}
+            {amountLabel(routine.progress.amount, routine.cadenceUnit)} /{" "}
+            {amountLabel(routine.progress.target, routine.cadenceUnit)} this{" "}
+            {routine.cadencePeriod}
           </span>
           <span>{percent}%</span>
         </div>

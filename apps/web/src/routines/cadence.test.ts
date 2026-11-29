@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { Routine } from "@relentless-groove/shared";
-import { cadenceLabel, sortByUnfulfilled, unfulfilledLabel } from "./cadence";
+import {
+  amountLabel,
+  cadenceLabel,
+  sortByUnfulfilled,
+  unfulfilledLabel,
+} from "./cadence";
 
 function routine(overrides: Partial<Routine> = {}): Routine {
   return {
@@ -29,12 +34,42 @@ function routine(overrides: Partial<Routine> = {}): Routine {
   };
 }
 
+describe("amountLabel", () => {
+  it("keeps a whole minute count in minutes", () => {
+    expect(amountLabel(30, "minutes")).toBe("30 minutes");
+    expect(amountLabel(1, "minutes")).toBe("1 minute");
+    expect(amountLabel(0, "minutes")).toBe("0 minutes");
+  });
+
+  it("turns a fractional minute into whole seconds", () => {
+    expect(amountLabel(20.5, "minutes")).toBe("20 minutes 30 seconds");
+    expect(amountLabel(1.012, "minutes")).toBe("1 minute 1 second");
+    expect(amountLabel(0.3, "minutes")).toBe("18 seconds");
+  });
+
+  it("rounds to the nearest whole second", () => {
+    expect(amountLabel(10.333, "minutes")).toBe("10 minutes 20 seconds");
+    expect(amountLabel(0.999, "minutes")).toBe("1 minute");
+  });
+
+  it("leaves a non-minute unit alone", () => {
+    expect(amountLabel(1.5, "hours")).toBe("1.5 hours");
+    expect(amountLabel(2.5, "sessions")).toBe("2.5 sessions");
+  });
+});
+
 describe("cadenceLabel", () => {
   it("reads a single-period and a multi-period cadence", () => {
     expect(cadenceLabel(routine())).toBe("30 minutes every week");
     expect(
       cadenceLabel(routine({ cadenceEvery: 2, cadencePeriod: "year" })),
     ).toBe("30 minutes every 2 years");
+  });
+
+  it("writes a fractional minute cadence in minutes and seconds", () => {
+    expect(cadenceLabel(routine({ cadenceAmount: 0.5 }))).toBe(
+      "30 seconds every week",
+    );
   });
 });
 
@@ -116,5 +151,15 @@ describe("unfulfilledLabel", () => {
         }),
       ),
     ).toBe("Done this week");
+  });
+
+  it("writes a fractional remaining amount in minutes and seconds", () => {
+    expect(
+      unfulfilledLabel(
+        routine({
+          progress: { ...routine().progress, remaining: 19.38 },
+        }),
+      ),
+    ).toBe("19 minutes 23 seconds unfulfilled (65%)");
   });
 });

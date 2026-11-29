@@ -4,6 +4,7 @@ import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { useCurrentUser } from "../CurrentUserProvider";
 import { useNavigate } from "../navigation";
+import { amountLabel } from "../routines/cadence";
 import { localToday } from "../useToday";
 import { useApiResource } from "../useApiResource";
 
@@ -136,8 +137,9 @@ export function ReviewPage() {
           <ul className="flex flex-col gap-1">
             {data.routinesDue.map((routine) => (
               <li key={routine.id} className="text-base">
-                {routine.title} — {routine.progress.amount} of{" "}
-                {routine.progress.target} {routine.cadenceUnit} this{" "}
+                {routine.title} —{" "}
+                {amountLabel(routine.progress.amount, routine.cadenceUnit)} of{" "}
+                {amountLabel(routine.progress.target, routine.cadenceUnit)} this{" "}
                 {routine.cadencePeriod}
               </li>
             ))}
