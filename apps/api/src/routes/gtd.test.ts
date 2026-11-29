@@ -186,3 +186,79 @@ describe("admin", () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe("clarification", () => {
+  it("stores contexts, a delegate and a calendar time", async () => {
+    const created = await request("/api/tasks", {
+      method: "POST",
+      body: JSON.stringify({ title: "Buy coffee" }),
+    });
+    const task = (await created.json()) as { id: number };
+
+    const updated = await request(`/api/tasks/${task.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        status: "waiting",
+        delegatedTo: "Kari",
+        contexts: ["@Byen", "@Butikken"],
+        scheduledDate: "2026-11-29",
+        scheduledTime: "08:00",
+      }),
+    });
+    expect(updated.status).toBe(200);
+    const body = (await updated.json()) as {
+      context: string | null;
+      contexts: string[];
+      delegatedTo: string | null;
+      scheduledTime: string | null;
+    };
+    expect(body).toMatchObject({
+      context: "@Byen",
+      contexts: ["@Byen", "@Butikken"],
+      delegatedTo: "Kari",
+      scheduledTime: "08:00",
+    });
+
+    const dashboard = await request("/api/dashboard?date=2026-11-29");
+    const dashboardBody = (await dashboard.json()) as {
+      waiting: Array<{ id: number }>;
+      contextTags: string[];
+      delegates: string[];
+    };
+    expect(dashboardBody.waiting.some((entry) => entry.id === task.id)).toBe(
+      true,
+    );
+    expect(dashboardBody.contextTags).toContain("@Butikken");
+    expect(dashboardBody.delegates).toContain("Kari");
+  });
+
+  it("creates a routine with an interval and exposes it in the dashboard", async () => {
+    const created = await request("/api/routines?date=2026-11-29", {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Deep clean",
+        cadenceAmount: 60,
+        cadenceUnit: "minutes",
+        cadenceEvery: 2,
+        cadencePeriod: "year",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const routine = (await created.json()) as {
+      cadenceEvery: number;
+      cadencePeriod: string;
+      progress: { remaining: number };
+    };
+    expect(routine.cadenceEvery).toBe(2);
+    expect(routine.cadencePeriod).toBe("year");
+    expect(routine.progress.remaining).toBe(60);
+
+    const dashboard = await request("/api/dashboard?date=2026-11-29");
+    const body = (await dashboard.json()) as {
+      routines: Array<{ id: number; cadenceEvery: number }>;
+    };
+    expect(
+      body.routines.some((entry) => entry.cadenceEvery === 2 && entry.id > 0),
+    ).toBe(true);
+  });
+});

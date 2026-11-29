@@ -11,6 +11,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Select } from "../components/Select";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatDayMonth } from "../dateFormat";
+import { taskTags } from "./taskTags";
 
 const STATUS_OPTIONS: TaskStatus[] = [
   "inbox",
@@ -64,10 +65,22 @@ export function TaskCard({
       </div>
 
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        {task.context && <Badge variant="outline">{task.context}</Badge>}
+        {taskTags(task).map((context) => (
+          <Badge key={context} variant="outline">
+            {context}
+          </Badge>
+        ))}
         {project && <Badge>{project.name}</Badge>}
         {area && <Badge variant="outline">{area.name}</Badge>}
-        {due && <Badge variant="outline">{formatDayMonth(due)}</Badge>}
+        {due && (
+          <Badge variant="outline">
+            {formatDayMonth(due)}
+            {task.scheduledTime ? ` ${task.scheduledTime}` : ""}
+          </Badge>
+        )}
+        {task.delegatedTo && (
+          <Badge variant="accent">Delegated to {task.delegatedTo}</Badge>
+        )}
       </div>
 
       {children}

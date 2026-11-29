@@ -224,7 +224,7 @@ Every spec under `docs/specs/`, grouped by area; `scripts/docs.test.ts` fails wh
 a spec is missing.
 
 **Product:** `docs/specs/gtd-workflow.md`, `docs/specs/routines.md`,
-`docs/specs/dashboard.md`.
+`docs/specs/clarify-panel.md`, `docs/specs/dashboard.md`.
 
 **Web:** `docs/specs/accessibility-lint.md`, `docs/specs/modal-dialog.md`,
 `docs/specs/pwa.md`, `docs/specs/web-api-base-url.md`,

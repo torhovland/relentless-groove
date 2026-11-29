@@ -9,9 +9,11 @@ reflect and engage.
 
 A captured task starts with status `inbox`. Clarifying it moves it to `next`
 (an actionable step), `waiting` (delegated), `someday` (parked) or `done`.
-Tasks may carry a context (`@phone`), a project, an area, a due date and a
-scheduled date. A project is an outcome that needs more than one action, and an
-area is an ongoing responsibility.
+Tasks may carry several context tags (`@phone`, `@Byen`), a delegate name, a
+project, an area, a due date, a scheduled date and an optional calendar time. A
+project is an outcome that needs more than one action, and an area is an
+ongoing responsibility. The Today page's Clarify panel owns the first pass
+through the inbox; see `docs/specs/clarify-panel.md`.
 
 Today shows next actions whose scheduled or due date has arrived. The weekly
 review reports the inbox count, active projects and the projects with no next

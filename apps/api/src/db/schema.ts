@@ -25,7 +25,7 @@ const timestamps = {
 const USER_ROLES = ["admin", "member"] as const;
 const TASK_STATUSES = ["inbox", "next", "waiting", "someday", "done"] as const;
 const PROJECT_STATUSES = ["active", "someday", "done"] as const;
-const ROUTINE_PERIODS = ["day", "week", "month"] as const;
+const ROUTINE_PERIODS = ["day", "week", "month", "year"] as const;
 const ROUTINE_UNITS = ["minutes", "hours", "sessions", "items"] as const;
 
 function sqlInList(column: SQLWrapper, values: readonly string[]): SQL {
@@ -105,8 +105,9 @@ export type ProjectRow = typeof projects.$inferSelect;
 export type NewProjectRow = typeof projects.$inferInsert;
 
 /**
- * One piece of work. `status` is the GTD workflow state, and `context` is the
- * optional place or tool ("@home", "@computer") that the action needs.
+ * One piece of work. `status` is the GTD workflow state, `contexts` are the
+ * optional places or tools ("@home", "@computer") the action needs, and
+ * `context` mirrors the first tag for older clients.
  */
 export const tasks = pgTable(
   "tasks",
@@ -125,8 +126,14 @@ export const tasks = pgTable(
     notes: text("notes"),
     status: text("status", { enum: TASK_STATUSES }).notNull().default("inbox"),
     context: text("context"),
+    contexts: text("contexts")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    delegatedTo: text("delegated_to"),
     dueDate: text("due_date"),
     scheduledDate: text("scheduled_date"),
+    scheduledTime: text("scheduled_time"),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     ...timestamps,
   },
@@ -141,6 +148,10 @@ export const tasks = pgTable(
     check(
       "tasks_scheduled_date_check",
       sql`${table.scheduledDate} is null or length(${table.scheduledDate}) = 10`,
+    ),
+    check(
+      "tasks_scheduled_time_check",
+      sql`${table.scheduledTime} is null or ${table.scheduledTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
     ),
   ],
 );
@@ -171,6 +182,7 @@ export const routines = pgTable(
     cadenceUnit: text("cadence_unit", { enum: ROUTINE_UNITS })
       .notNull()
       .default("minutes"),
+    cadenceEvery: integer("cadence_every").notNull().default(1),
     cadencePeriod: text("cadence_period", { enum: ROUTINE_PERIODS })
       .notNull()
       .default("week"),
@@ -180,6 +192,7 @@ export const routines = pgTable(
   (table) => [
     index("routines_user_id_active_idx").on(table.userId, table.active),
     check("routines_cadence_amount_check", sql`${table.cadenceAmount} > 0`),
+    check("routines_cadence_every_check", sql`${table.cadenceEvery} > 0`),
     check(
       "routines_cadence_unit_check",
       sqlInList(table.cadenceUnit, ROUTINE_UNITS),

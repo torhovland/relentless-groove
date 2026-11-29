@@ -32,6 +32,26 @@ describe("task schemas", () => {
     expect(() => taskCreateSchema.parse({ title: "  " })).toThrow();
     expect(() => taskUpdateSchema.parse({})).toThrow();
   });
+
+  it("accepts the clarify outcomes", () => {
+    const parsed = taskUpdateSchema.parse({
+      status: "waiting",
+      delegatedTo: "Kari",
+      contexts: ["@Byen", "@Butikken"],
+      scheduledDate: "2026-11-29",
+      scheduledTime: "08:00",
+    });
+    expect(parsed).toMatchObject({
+      status: "waiting",
+      delegatedTo: "Kari",
+      contexts: ["@Byen", "@Butikken"],
+      scheduledTime: "08:00",
+    });
+  });
+
+  it("rejects a time outside the clock", () => {
+    expect(() => taskUpdateSchema.parse({ scheduledTime: "25:00" })).toThrow();
+  });
 });
 
 describe("project and area schemas", () => {
@@ -63,13 +83,25 @@ describe("routine schemas", () => {
     });
   });
 
-  it("defaults the unit and period", () => {
+  it("defaults the unit, interval and period", () => {
     const parsed = routineCreateSchema.parse({
       title: "Water the plants",
       cadenceAmount: 1,
     });
     expect(parsed.cadenceUnit).toBe("minutes");
+    expect(parsed.cadenceEvery).toBe(1);
     expect(parsed.cadencePeriod).toBe("week");
+  });
+
+  it("accepts a yearly cadence and an interval", () => {
+    const parsed = routineCreateSchema.parse({
+      title: "Deep clean the garage",
+      cadenceAmount: 120,
+      cadenceEvery: 2,
+      cadencePeriod: "year",
+    });
+    expect(parsed.cadenceEvery).toBe(2);
+    expect(parsed.cadencePeriod).toBe("year");
   });
 
   it("rejects a non-positive amount", () => {

@@ -12,7 +12,7 @@ import { PwaProvider } from "./PwaContext";
 
 // Auth0 is optional at build/run time: without VITE_AUTH0_DOMAIN /
 // VITE_AUTH0_CLIENT_ID the login UI degrades gracefully (see App.tsx). Values
-// come from `apps/web/.env.local` (gitignored) and match ADR 0002.
+// come from the repository root `.env` (gitignored) and match ADR 0002.
 const auth0Options = auth0ProviderOptions({
   domain: import.meta.env.VITE_AUTH0_DOMAIN,
   clientId: import.meta.env.VITE_AUTH0_CLIENT_ID,

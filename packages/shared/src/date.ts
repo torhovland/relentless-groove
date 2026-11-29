@@ -8,7 +8,7 @@ export const dateSchema = z
 export type DateKey = z.infer<typeof dateSchema>;
 
 /** A routine's cadence period. */
-export type Period = "day" | "week" | "month";
+export type Period = "day" | "week" | "month" | "year";
 
 /** The first and last calendar date of a routine period. */
 export interface PeriodRange {
@@ -23,34 +23,40 @@ function addDays(date: string, days: number): string {
   return parsed.toISOString().slice(0, 10);
 }
 
-/** Returns the Monday of the week containing `date`. */
-function startOfWeek(date: string): string {
+/** Moves `date` by `count` whole periods in UTC. */
+function addPeriods(date: string, count: number, period: Period): string {
   const parsed = new Date(`${date}T00:00:00Z`);
-  const weekday = parsed.getUTCDay(); // 0 = Sunday, 1 = Monday, …
-  const offset = weekday === 0 ? -6 : 1 - weekday;
-  parsed.setUTCDate(parsed.getUTCDate() + offset);
+  switch (period) {
+    case "day":
+      parsed.setUTCDate(parsed.getUTCDate() + count);
+      break;
+    case "week":
+      parsed.setUTCDate(parsed.getUTCDate() + count * 7);
+      break;
+    case "month":
+      parsed.setUTCMonth(parsed.getUTCMonth() + count);
+      break;
+    case "year":
+      parsed.setUTCFullYear(parsed.getUTCFullYear() + count);
+      break;
+  }
   return parsed.toISOString().slice(0, 10);
 }
 
 /**
- * The calendar range a routine period covers around `date`:
- * the day itself, the Monday–Sunday week, or the calendar month.
+ * The rolling window of `every` periods that ends on `date`, inclusive. A
+ * weekly routine on 29 November covers the seven days ending that day, a
+ * monthly routine the month ending that day, and a yearly routine the year
+ * ending that day. The window is anchored to the date being measured, not to
+ * the calendar period that contains it.
  */
-export function periodRange(date: string, period: Period): PeriodRange {
-  switch (period) {
-    case "day":
-      return { start: date, end: date };
-    case "week": {
-      const start = startOfWeek(date);
-      return { start, end: addDays(start, 6) };
-    }
-    case "month": {
-      const start = `${date.slice(0, 7)}-01`;
-      const year = Number(date.slice(0, 4));
-      const month = Number(date.slice(5, 7));
-      // Day 0 of the next month is the last day of this one.
-      const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-      return { start, end };
-    }
-  }
+export function cadenceRange(
+  date: string,
+  period: Period,
+  every: number,
+): PeriodRange {
+  const step = Math.max(1, Math.trunc(every));
+  const end = date;
+  const start = addDays(addPeriods(end, -step, period), 1);
+  return { start, end };
 }

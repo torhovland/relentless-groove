@@ -34,27 +34,58 @@ function stalledProjects(projects: Project[], tasks: Task[]): Project[] {
   return projects.filter((project) => !withNextAction.has(project.id));
 }
 
+/** Every tag any task has used, alphabetically, for autocomplete. */
+function contextTags(tasks: Task[]): string[] {
+  const tags = tasks.flatMap((task) =>
+    task.contexts.length > 0
+      ? task.contexts
+      : task.context === null
+        ? []
+        : [task.context],
+  );
+  return [...new Set(tags)].sort((left, right) => left.localeCompare(right));
+}
+
+/** Every person a waiting-for item names, alphabetically. */
+function delegateNames(tasks: Task[]): string[] {
+  const names = tasks.flatMap((task) =>
+    task.delegatedTo === null ? [] : [task.delegatedTo],
+  );
+  return [...new Set(names)].sort((left, right) => left.localeCompare(right));
+}
+
+/** Oldest captured first: the clarify panel works the inbox from the front. */
+function oldestFirst(tasks: Task[]): Task[] {
+  return [...tasks].sort((left, right) =>
+    left.createdAt.localeCompare(right.createdAt),
+  );
+}
+
 function buildDashboard(
   date: string,
   tasks: Task[],
   projects: Project[],
   routines: Routine[],
 ): Dashboard {
-  const inbox = tasks.filter((task) => task.status === "inbox");
+  const inbox = oldestFirst(tasks.filter((task) => task.status === "inbox"));
   const waiting = tasks.filter((task) => task.status === "waiting");
-  const routinesDue = routines.filter(
-    (routine) => routine.active && routine.progress.due,
-  );
+  const nextActions = tasks.filter((task) => task.status === "next");
+  const activeRoutines = routines.filter((routine) => routine.active);
+  const routinesDue = activeRoutines.filter((routine) => routine.progress.due);
 
   return {
     date,
     inbox,
     today: todayTasks(tasks, date),
     waiting,
+    nextActions,
+    routines: activeRoutines,
     routinesDue,
+    contextTags: contextTags(tasks),
+    delegates: delegateNames(tasks),
     counts: {
       inbox: inbox.length,
-      next: tasks.filter((task) => task.status === "next").length,
+      next: nextActions.length,
       waiting: waiting.length,
       someday: tasks.filter((task) => task.status === "someday").length,
       activeProjects: projects.length,
