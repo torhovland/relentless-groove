@@ -13,6 +13,7 @@ import {
   dbAreaStore,
   dbProjectStore,
   dbRoutineStore,
+  dbScheduledTaskStore,
   dbTaskStore,
 } from "./gtd/dbStores.js";
 import { requestLogger } from "./instrumentation/requestLog.js";
@@ -24,6 +25,7 @@ import { health } from "./routes/health.js";
 import { createMeRoute } from "./routes/me.js";
 import { createProjectsRoute } from "./routes/projects.js";
 import { createRoutinesRoute } from "./routes/routines.js";
+import { createScheduledTasksRoute } from "./routes/scheduledTasks.js";
 import { createTasksRoute } from "./routes/tasks.js";
 import { dbUserStore } from "./users/store.js";
 
@@ -57,6 +59,7 @@ export function createApp(options: AppDependencies = {}): Hono {
     projectStore: options.projectStore ?? dbProjectStore,
     taskStore: options.taskStore ?? dbTaskStore,
     routineStore: options.routineStore ?? dbRoutineStore,
+    scheduledTaskStore: options.scheduledTaskStore ?? dbScheduledTaskStore,
   };
 
   const app = new Hono();
@@ -96,8 +99,17 @@ export function createApp(options: AppDependencies = {}): Hono {
   api.route("/tasks", createTasksRoute(deps.taskStore));
   api.route("/routines", createRoutinesRoute(deps.routineStore));
   api.route(
+    "/scheduled-tasks",
+    createScheduledTasksRoute(deps.scheduledTaskStore),
+  );
+  api.route(
     "/dashboard",
-    createDashboardRoute(deps.taskStore, deps.projectStore, deps.routineStore),
+    createDashboardRoute(
+      deps.taskStore,
+      deps.projectStore,
+      deps.routineStore,
+      deps.scheduledTaskStore,
+    ),
   );
 
   api.use("/admin/*", requireAdmin());

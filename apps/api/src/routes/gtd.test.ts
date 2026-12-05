@@ -8,6 +8,7 @@ import {
   memoryAreaStore,
   memoryProjectStore,
   memoryRoutineStore,
+  memoryScheduledTaskStore,
   memoryTaskStore,
 } from "../testFixtures/memoryStores.js";
 
@@ -42,6 +43,7 @@ beforeAll(() => {
     projectStore: memoryProjectStore(),
     taskStore: memoryTaskStore(),
     routineStore: memoryRoutineStore(),
+    scheduledTaskStore: memoryScheduledTaskStore(),
   });
 });
 
@@ -109,13 +111,25 @@ describe("dashboard", () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
       today: unknown[];
-      counts: { inbox: number; next: number; activeProjects: number };
+      scheduledTasks: Array<{ title: string; builtIn: boolean }>;
+      counts: {
+        inbox: number;
+        next: number;
+        activeProjects: number;
+        scheduledTasksDue: number;
+      };
       review: { projectsWithoutNextAction: unknown[] };
     };
     expect(body.today).toHaveLength(1);
     expect(body.counts.inbox).toBe(1);
     expect(body.counts.next).toBe(1);
     expect(body.counts.activeProjects).toBe(1);
+    expect(body.counts.scheduledTasksDue).toBe(1);
+    expect(
+      body.scheduledTasks.some(
+        (task) => task.title === "Review" && task.builtIn,
+      ),
+    ).toBe(true);
     expect(body.review.projectsWithoutNextAction).toHaveLength(1);
   });
 });
@@ -162,6 +176,93 @@ describe("routines", () => {
     const logs = await request(`/api/routines/${routine.id}/logs`);
     const logsBody = (await logs.json()) as { logs: unknown[] };
     expect(logsBody.logs).toHaveLength(2);
+  });
+});
+
+describe("scheduled tasks", () => {
+  it("creates the built-in review task and completes it", async () => {
+    const listed = await request("/api/scheduled-tasks?date=2026-11-27");
+    expect(listed.status).toBe(200);
+    const body = (await listed.json()) as {
+      scheduledTasks: Array<{
+        id: number;
+        title: string;
+        builtIn: boolean;
+        progress: { completed: boolean; due: boolean };
+      }>;
+    };
+    const review = body.scheduledTasks.find((task) => task.builtIn);
+    expect(review?.title).toBe("Review");
+
+    const completed = await request(
+      `/api/scheduled-tasks/${review?.id ?? 0}/completions?date=2026-11-27`,
+      { method: "POST", body: JSON.stringify({}) },
+    );
+    expect(completed.status).toBe(201);
+
+    const after = await request("/api/scheduled-tasks?date=2026-11-27");
+    const afterBody = (await after.json()) as {
+      scheduledTasks: Array<{
+        id: number;
+        progress: { completed: boolean; due: boolean };
+      }>;
+    };
+    const updated = afterBody.scheduledTasks.find(
+      (task) => task.id === review?.id,
+    );
+    expect(updated?.progress.completed).toBe(true);
+    expect(updated?.progress.due).toBe(false);
+  });
+
+  it("edits a task, lets it be deleted, and protects the review task", async () => {
+    const created = await request("/api/scheduled-tasks?date=2026-11-27", {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Water the plants",
+        cadenceEvery: 2,
+        cadencePeriod: "month",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const task = (await created.json()) as {
+      id: number;
+      builtIn: boolean;
+      cadenceEvery: number;
+    };
+    expect(task.builtIn).toBe(false);
+    expect(task.cadenceEvery).toBe(2);
+
+    const updated = await request(
+      `/api/scheduled-tasks/${task.id}?date=2026-11-27`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: "Water the garden",
+          cadencePeriod: "week",
+        }),
+      },
+    );
+    expect(updated.status).toBe(200);
+    expect(await updated.json()).toMatchObject({
+      title: "Water the garden",
+      cadencePeriod: "week",
+    });
+
+    const listed = await request("/api/scheduled-tasks?date=2026-11-27");
+    const listBody = (await listed.json()) as {
+      scheduledTasks: Array<{ id: number; builtIn: boolean }>;
+    };
+    const review = listBody.scheduledTasks.find((entry) => entry.builtIn);
+    const protectedDelete = await request(
+      `/api/scheduled-tasks/${review?.id ?? 0}`,
+      { method: "DELETE" },
+    );
+    expect(protectedDelete.status).toBe(403);
+
+    const deleted = await request(`/api/scheduled-tasks/${task.id}`, {
+      method: "DELETE",
+    });
+    expect(deleted.status).toBe(200);
   });
 });
 

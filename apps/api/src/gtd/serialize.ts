@@ -1,10 +1,14 @@
 import {
   cadenceRange,
+  overduePercent,
   type Area,
   type Project,
   type Routine,
   type RoutineLog,
   type RoutineProgress,
+  type ScheduledTask,
+  type ScheduledTaskCompletion,
+  type ScheduledTaskProgress,
   type Task,
 } from "@relentless-groove/shared";
 import type {
@@ -12,6 +16,8 @@ import type {
   ProjectRow,
   RoutineLogRow,
   RoutineRow,
+  ScheduledTaskCompletionRow,
+  ScheduledTaskRow,
   TaskRow,
 } from "../db/schema.js";
 
@@ -71,13 +77,24 @@ export function toRoutineLog(row: RoutineLogRow): RoutineLog {
   };
 }
 
+/** The most recent date in a set, or null when it is empty. */
+function latestDate(dates: ReadonlyArray<string>): string | null {
+  return dates.reduce<string | null>(
+    (latest, date) => (latest === null || date > latest ? date : latest),
+    null,
+  );
+}
+
 /**
  * Sums a routine's logs in the rolling window that ends on `today` and decides
  * whether the cadence is met. Pure so both the dashboard and the routines page
  * get the same answer and the rule can be tested without a database.
  */
 function routineProgress(
-  routine: Pick<RoutineRow, "cadenceAmount" | "cadenceEvery" | "cadencePeriod">,
+  routine: Pick<
+    RoutineRow,
+    "cadenceAmount" | "cadenceEvery" | "cadencePeriod" | "createdAt"
+  >,
   logs: ReadonlyArray<Pick<RoutineLogRow, "date" | "amount">>,
   today: string,
 ): RoutineProgress {
@@ -91,6 +108,7 @@ function routineProgress(
     .reduce((total, log) => total + log.amount, 0);
   const rounded = Math.round(amount * 100) / 100;
   const complete = rounded >= routine.cadenceAmount;
+  const lastActivityDate = latestDate(logs.map((log) => log.date));
 
   return {
     periodStart: range.start,
@@ -101,6 +119,14 @@ function routineProgress(
       Math.round(Math.max(0, routine.cadenceAmount - rounded) * 100) / 100,
     complete,
     due: !complete,
+    lastActivityDate,
+    overduePercent: overduePercent(
+      lastActivityDate,
+      today,
+      routine.cadencePeriod,
+      routine.cadenceEvery,
+      routine.createdAt.toISOString().slice(0, 10),
+    ),
   };
 }
 
@@ -121,6 +147,70 @@ export function toRoutine(
     projectId: row.projectId,
     active: row.active,
     progress: routineProgress(row, logs, today),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export function toScheduledTaskCompletion(
+  row: ScheduledTaskCompletionRow,
+): ScheduledTaskCompletion {
+  return {
+    id: row.id,
+    scheduledTaskId: row.scheduledTaskId,
+    date: row.date,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/**
+ * Whether a scheduled task was completed in its rolling window, plus how far
+ * past a completion it is. Pure so the dashboard, the scheduled tasks page and
+ * the tests all apply the same rule.
+ */
+function scheduledTaskProgress(
+  task: Pick<ScheduledTaskRow, "cadenceEvery" | "cadencePeriod" | "createdAt">,
+  completions: ReadonlyArray<Pick<ScheduledTaskCompletionRow, "date">>,
+  today: string,
+): ScheduledTaskProgress {
+  const range = cadenceRange(today, task.cadencePeriod, task.cadenceEvery);
+  const lastCompletedDate = latestDate(
+    completions.map((completion) => completion.date),
+  );
+  const completed = completions.some(
+    (completion) =>
+      completion.date >= range.start && completion.date <= range.end,
+  );
+
+  return {
+    periodStart: range.start,
+    periodEnd: range.end,
+    completed,
+    due: !completed,
+    lastCompletedDate,
+    overduePercent: overduePercent(
+      lastCompletedDate,
+      today,
+      task.cadencePeriod,
+      task.cadenceEvery,
+      task.createdAt.toISOString().slice(0, 10),
+    ),
+  };
+}
+
+export function toScheduledTask(
+  row: ScheduledTaskRow,
+  completions: ReadonlyArray<Pick<ScheduledTaskCompletionRow, "date">>,
+  today: string,
+): ScheduledTask {
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes,
+    cadenceEvery: row.cadenceEvery,
+    cadencePeriod: row.cadencePeriod,
+    builtIn: row.builtIn,
+    progress: scheduledTaskProgress(row, completions, today),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

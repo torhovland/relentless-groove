@@ -1,6 +1,7 @@
 import {
   cadenceRange,
   dateSchema,
+  overduePercent,
   type Area,
   type AreaCreate,
   type AreaUpdate,
@@ -13,6 +14,11 @@ import {
   type RoutineLog,
   type RoutineLogCreate,
   type RoutineUpdate,
+  type ScheduledTask,
+  type ScheduledTaskCompletion,
+  type ScheduledTaskCompletionCreate,
+  type ScheduledTaskCreate,
+  type ScheduledTaskUpdate,
   type Task,
   type TaskCreate,
   type TaskUpdate,
@@ -21,6 +27,7 @@ import type {
   AreaStore,
   ProjectStore,
   RoutineStore,
+  ScheduledTaskStore,
   TaskFilter,
   TaskStore,
 } from "../gtd/stores.js";
@@ -197,14 +204,15 @@ export function memoryRoutineStore(): RoutineStore {
 
   function progress(row: Routine, today: string): Routine["progress"] {
     const range = cadenceRange(today, row.cadencePeriod, row.cadenceEvery);
-    const amount = logs
-      .filter(
-        (log) =>
-          log.routineId === row.id &&
-          log.date >= range.start &&
-          log.date <= range.end,
-      )
+    const routineLogs = logs.filter((log) => log.routineId === row.id);
+    const amount = routineLogs
+      .filter((log) => log.date >= range.start && log.date <= range.end)
       .reduce((total, log) => total + log.amount, 0);
+    const lastActivityDate = routineLogs.reduce<string | null>(
+      (latest, log) =>
+        latest === null || log.date > latest ? log.date : latest,
+      null,
+    );
     return {
       periodStart: range.start,
       periodEnd: range.end,
@@ -213,6 +221,14 @@ export function memoryRoutineStore(): RoutineStore {
       remaining: Math.max(0, row.cadenceAmount - amount),
       complete: amount >= row.cadenceAmount,
       due: amount < row.cadenceAmount,
+      lastActivityDate,
+      overduePercent: overduePercent(
+        lastActivityDate,
+        today,
+        row.cadencePeriod,
+        row.cadenceEvery,
+        row.createdAt.slice(0, 10),
+      ),
     };
   }
 
@@ -241,6 +257,8 @@ export function memoryRoutineStore(): RoutineStore {
           remaining: input.cadenceAmount,
           complete: false,
           due: true,
+          lastActivityDate: null,
+          overduePercent: 100,
         },
         createdAt: NOW,
         updatedAt: NOW,
@@ -301,6 +319,136 @@ export function memoryRoutineStore(): RoutineStore {
           ? logs.filter((log) => log.routineId === routineId)
           : null,
       ),
+  };
+}
+
+export function memoryScheduledTaskStore(): ScheduledTaskStore {
+  const rows: ScheduledTask[] = [];
+  const completions: ScheduledTaskCompletion[] = [];
+
+  function ensureReview(): void {
+    if (rows.some((row) => row.builtIn)) {
+      return;
+    }
+    rows.push({
+      id: nextId(rows),
+      title: "Review",
+      notes: null,
+      cadenceEvery: 1,
+      cadencePeriod: "week",
+      builtIn: true,
+      progress: {
+        periodStart: NOW.slice(0, 10),
+        periodEnd: NOW.slice(0, 10),
+        completed: false,
+        due: true,
+        lastCompletedDate: null,
+        overduePercent: 100,
+      },
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+  }
+
+  function progress(
+    row: ScheduledTask,
+    today: string,
+  ): ScheduledTask["progress"] {
+    const range = cadenceRange(today, row.cadencePeriod, row.cadenceEvery);
+    const taskCompletions = completions.filter(
+      (completion) => completion.scheduledTaskId === row.id,
+    );
+    const lastCompletedDate = taskCompletions.reduce<string | null>(
+      (latest, completion) =>
+        latest === null || completion.date > latest ? completion.date : latest,
+      null,
+    );
+    const completed = taskCompletions.some(
+      (completion) =>
+        completion.date >= range.start && completion.date <= range.end,
+    );
+    return {
+      periodStart: range.start,
+      periodEnd: range.end,
+      completed,
+      due: !completed,
+      lastCompletedDate,
+      overduePercent: overduePercent(
+        lastCompletedDate,
+        today,
+        row.cadencePeriod,
+        row.cadenceEvery,
+        row.createdAt.slice(0, 10),
+      ),
+    };
+  }
+
+  return {
+    list: (_userId, today) => {
+      ensureReview();
+      return Promise.resolve(
+        rows.map((row) => ({ ...row, progress: progress(row, today) })),
+      );
+    },
+    create: (_userId, input: ScheduledTaskCreate, today) => {
+      const task: ScheduledTask = {
+        id: nextId(rows),
+        title: input.title,
+        notes: input.notes ?? null,
+        cadenceEvery: input.cadenceEvery,
+        cadencePeriod: input.cadencePeriod,
+        builtIn: false,
+        progress: {
+          periodStart: today,
+          periodEnd: today,
+          completed: false,
+          due: true,
+          lastCompletedDate: null,
+          overduePercent: 100,
+        },
+        createdAt: NOW,
+        updatedAt: NOW,
+      };
+      rows.push(task);
+      return Promise.resolve({ ...task, progress: progress(task, today) });
+    },
+    update: (_userId, id, input: ScheduledTaskUpdate, today) => {
+      const task = rows.find((row) => row.id === id);
+      if (!task) return Promise.resolve(null);
+      if (input.title !== undefined) task.title = input.title;
+      if (input.notes !== undefined) task.notes = input.notes;
+      if (input.cadenceEvery !== undefined) {
+        task.cadenceEvery = input.cadenceEvery;
+      }
+      if (input.cadencePeriod !== undefined) {
+        task.cadencePeriod = input.cadencePeriod;
+      }
+      return Promise.resolve({ ...task, progress: progress(task, today) });
+    },
+    remove: (_userId, id) => {
+      const index = rows.findIndex((row) => row.id === id);
+      if (index === -1) return Promise.resolve("not_found");
+      if (rows[index]?.builtIn) return Promise.resolve("protected");
+      rows.splice(index, 1);
+      return Promise.resolve("deleted");
+    },
+    addCompletion: (
+      _userId,
+      scheduledTaskId,
+      input: ScheduledTaskCompletionCreate,
+      today,
+    ) => {
+      const task = rows.find((row) => row.id === scheduledTaskId);
+      if (!task) return Promise.resolve(null);
+      const completion: ScheduledTaskCompletion = {
+        id: nextId(completions),
+        scheduledTaskId,
+        date: input.date ?? today,
+        createdAt: NOW,
+      };
+      completions.push(completion);
+      return Promise.resolve(completion);
+    },
   };
 }
 

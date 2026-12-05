@@ -6,7 +6,7 @@ import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { useCurrentUser } from "../CurrentUserProvider";
 import { useNavigate } from "../navigation";
-import { amountLabel, cadenceLabel } from "../routines/cadence";
+import { cadenceLabel, unfulfilledLabel } from "../routines/cadence";
 import { CaptureForm } from "../tasks/CaptureForm";
 import { TaskCard } from "../tasks/TaskCard";
 import { localNow, localToday } from "../useToday";
@@ -14,7 +14,7 @@ import { useApiResource } from "../useApiResource";
 import { NextActionsPanel } from "./NextActionsPanel";
 import { useNextActionsWork } from "./useNextActionsWork";
 
-/** The day's actions, due routines and a shortcut into the weekly review. */
+/** The day's actions, due routines and a shortcut into the review. */
 export function TodayPage() {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
@@ -39,8 +39,8 @@ export function TodayPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-3xl font-bold tracking-tight">Today</h1>
         <p className="text-base text-muted-foreground">
-          Capture what is on your mind, then work the next actions and routines
-          that are due.
+          Capture what is on your mind, then work the next actions, routines and
+          scheduled tasks that are due.
         </p>
       </header>
 
@@ -63,10 +63,12 @@ export function TodayPage() {
       <NextActionsPanel
         tasks={data.nextActions}
         routines={data.routines}
+        scheduledTasks={data.scheduledTasks}
         now={now}
         busy={work.busy}
         error={work.error}
         onComplete={work.complete}
+        onCompleteScheduled={work.completeScheduled}
         onLog={work.log}
       />
 
@@ -157,11 +159,7 @@ export function TodayPage() {
                 <div>
                   <p className="text-base font-medium">{routine.title}</p>
                   <p className="text-sm text-muted-foreground">
-                    {cadenceLabel(routine)} ·{" "}
-                    {amountLabel(routine.progress.amount, routine.cadenceUnit)}{" "}
-                    of{" "}
-                    {amountLabel(routine.progress.target, routine.cadenceUnit)}{" "}
-                    done this {routine.cadencePeriod}
+                    {cadenceLabel(routine)} · {unfulfilledLabel(routine)}
                   </p>
                 </div>
                 <Button
@@ -185,7 +183,7 @@ export function TodayPage() {
           size="lg"
           onClick={() => navigate("review")}
         >
-          Start the weekly review
+          Start the review
         </Button>
       </div>
     </div>

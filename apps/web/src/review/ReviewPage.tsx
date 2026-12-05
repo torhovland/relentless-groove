@@ -1,23 +1,109 @@
-import { dashboardSchema } from "@relentless-groove/shared";
+import {
+  dashboardSchema,
+  scheduledTaskCompletionSchema,
+  type ScheduledTask,
+} from "@relentless-groove/shared";
+import { useState } from "react";
+import { useAuth } from "../auth";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { useCurrentUser } from "../CurrentUserProvider";
+import { requestParsed } from "../fetchAuthed";
 import { useNavigate } from "../navigation";
-import { amountLabel } from "../routines/cadence";
+import {
+  scheduledTaskCadenceLabel,
+  scheduledTaskStatusLabel,
+  unfulfilledLabel,
+} from "../routines/cadence";
 import { localToday } from "../useToday";
 import { useApiResource } from "../useApiResource";
 
-/** The weekly review: what is loose, stalled or due. */
+interface ReviewHeaderProps {
+  reviewTask: ScheduledTask | null;
+  today: string;
+  busy: boolean;
+  error: string | null;
+  onComplete: () => void;
+}
+
+function ReviewHeader({
+  reviewTask,
+  today,
+  busy,
+  error,
+  onComplete,
+}: ReviewHeaderProps) {
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-3xl font-bold tracking-tight">Review</h1>
+        <p className="text-base text-muted-foreground">
+          Get clear, get current, get creative. A short pass over the lists
+          keeps the system trustworthy.
+        </p>
+        {reviewTask !== null && (
+          <p className="text-sm text-muted-foreground">
+            {scheduledTaskStatusLabel(reviewTask, today)}
+          </p>
+        )}
+        {error !== null && (
+          <p className="text-base text-destructive">Error: {error}</p>
+        )}
+      </div>
+      {reviewTask !== null && (
+        <Button
+          type="button"
+          variant="linkStrong"
+          size="sm"
+          disabled={busy}
+          onClick={onComplete}
+        >
+          Done it now
+        </Button>
+      )}
+    </header>
+  );
+}
+
+/** The review: what is loose, stalled or due. */
 export function ReviewPage() {
+  const auth = useAuth();
   const { user } = useCurrentUser();
   const navigate = useNavigate();
   const today = localToday(user?.timezone);
-  const { data, loading, error } = useApiResource(
+  const [busy, setBusy] = useState(false);
+  const [completeError, setCompleteError] = useState<string | null>(null);
+  const { data, loading, error, reload } = useApiResource(
     `/api/dashboard?date=${today}`,
     dashboardSchema,
-    "Loading the weekly review",
+    "Loading the review",
   );
+
+  const reviewTask =
+    data?.scheduledTasks.find((scheduledTask) => scheduledTask.builtIn) ?? null;
+
+  async function completeReview(): Promise<void> {
+    if (reviewTask === null) {
+      return;
+    }
+    setBusy(true);
+    setCompleteError(null);
+    try {
+      await requestParsed(
+        `/api/scheduled-tasks/${reviewTask.id}/completions?date=${today}`,
+        auth,
+        scheduledTaskCompletionSchema,
+        "Completing the review",
+        { method: "POST", json: {} },
+      );
+      reload();
+    } catch (err: unknown) {
+      setCompleteError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (loading && data === null) {
     return <p className="text-base text-muted-foreground">Loading review…</p>;
@@ -28,15 +114,15 @@ export function ReviewPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-3xl font-bold tracking-tight">Weekly review</h1>
-        <p className="text-base text-muted-foreground">
-          Get clear, get current, get creative. A short pass over the lists
-          keeps the system trustworthy.
-        </p>
-      </header>
+      <ReviewHeader
+        reviewTask={reviewTask}
+        today={today}
+        busy={busy}
+        error={completeError}
+        onComplete={() => void completeReview()}
+      />
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-4">
         <Card as="section" className="flex flex-col gap-1">
           <p className="text-sm text-muted-foreground">Inbox</p>
           <p className="text-3xl font-bold">{data.counts.inbox}</p>
@@ -74,6 +160,19 @@ export function ReviewPage() {
             onClick={() => navigate("routines")}
           >
             Log effort
+          </Button>
+        </Card>
+        <Card as="section" className="flex flex-col gap-1">
+          <p className="text-sm text-muted-foreground">Scheduled tasks due</p>
+          <p className="text-3xl font-bold">{data.counts.scheduledTasksDue}</p>
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="self-start"
+            onClick={() => navigate("scheduledTasks")}
+          >
+            Open scheduled tasks
           </Button>
         </Card>
       </div>
@@ -137,10 +236,27 @@ export function ReviewPage() {
           <ul className="flex flex-col gap-1">
             {data.routinesDue.map((routine) => (
               <li key={routine.id} className="text-base">
-                {routine.title} —{" "}
-                {amountLabel(routine.progress.amount, routine.cadenceUnit)} of{" "}
-                {amountLabel(routine.progress.target, routine.cadenceUnit)} this{" "}
-                {routine.cadencePeriod}
+                {routine.title} — {unfulfilledLabel(routine)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card as="section" className="flex flex-col gap-3">
+        <h2 className="text-xl font-semibold">
+          Scheduled tasks to keep moving
+        </h2>
+        {data.scheduledTasksDue.length === 0 ? (
+          <p className="text-base text-muted-foreground">
+            Every scheduled task is done for this period.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-1">
+            {data.scheduledTasksDue.map((task) => (
+              <li key={task.id} className="text-base">
+                {task.title} — {scheduledTaskCadenceLabel(task)} ·{" "}
+                {scheduledTaskStatusLabel(task, today)}
               </li>
             ))}
           </ul>

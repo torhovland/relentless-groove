@@ -2,6 +2,7 @@ import {
   deletedSchema,
   projectSchema,
   routineSchema,
+  scheduledTaskSchema,
   taskSchema,
   type Project,
   type RoutinePeriod,
@@ -33,6 +34,14 @@ function matchingProject(
   );
 }
 
+function requiredEvery(value: string): number {
+  const every = Number(value);
+  if (!Number.isFinite(every) || every < 1) {
+    throw new Error("Enter how many periods the cadence spans.");
+  }
+  return every;
+}
+
 /** The clarify panel's local form state and mutations. */
 export function useClarify({
   task,
@@ -51,6 +60,8 @@ export function useClarify({
   const [routineMinutes, setRoutineMinutes] = useState("30");
   const [routineEvery, setRoutineEvery] = useState("1");
   const [routinePeriod, setRoutinePeriod] = useState<RoutinePeriod>("week");
+  const [scheduleEvery, setScheduleEvery] = useState("1");
+  const [schedulePeriod, setSchedulePeriod] = useState<RoutinePeriod>("week");
   const [deferTags, setDeferTags] = useState("");
   const [multiAction, setMultiAction] = useState(false);
   const [projectName, setProjectName] = useState(task?.title ?? "");
@@ -100,13 +111,10 @@ export function useClarify({
       return;
     }
     const minutes = Number(routineMinutes);
-    const every = Number(routineEvery);
     if (!Number.isFinite(minutes) || minutes <= 0) {
       throw new Error("Enter the minutes for the routine.");
     }
-    if (!Number.isFinite(every) || every < 1) {
-      throw new Error("Enter how many periods the cadence spans.");
-    }
+    const every = requiredEvery(routineEvery);
     await requestParsed(
       `/api/routines?date=${now.date}`,
       auth,
@@ -120,6 +128,28 @@ export function useClarify({
           cadenceUnit: "minutes",
           cadenceEvery: every,
           cadencePeriod: routinePeriod,
+        },
+      },
+    );
+    await removeTask();
+  }
+
+  async function createScheduledTask(): Promise<void> {
+    if (task === null) {
+      return;
+    }
+    const every = requiredEvery(scheduleEvery);
+    await requestParsed(
+      `/api/scheduled-tasks?date=${now.date}`,
+      auth,
+      scheduledTaskSchema,
+      "Creating the scheduled task",
+      {
+        method: "POST",
+        json: {
+          title: task.title,
+          cadenceEvery: every,
+          cadencePeriod: schedulePeriod,
         },
       },
     );
@@ -172,6 +202,10 @@ export function useClarify({
     setRoutineEvery,
     routinePeriod,
     setRoutinePeriod,
+    scheduleEvery,
+    setScheduleEvery,
+    schedulePeriod,
+    setSchedulePeriod,
     deferTags,
     setDeferTags,
     multiAction,
@@ -192,6 +226,7 @@ export function useClarify({
       }),
     ),
     onRoutine: run(createRoutine),
+    onSchedule: run(createScheduledTask),
     onDefer: run(deferTask),
   };
 

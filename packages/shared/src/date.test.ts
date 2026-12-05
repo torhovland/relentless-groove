@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { cadenceRange, dateSchema, type Period } from "./date.js";
+import {
+  cadenceRange,
+  dateSchema,
+  daysBetween,
+  overduePercent,
+  type Period,
+} from "./date.js";
 
 /** A single-period rolling window, which is cadenceRange with every = 1. */
 function periodRange(date: string, period: Period) {
@@ -67,5 +73,37 @@ describe("cadenceRange", () => {
       start: "2027-06-02",
       end: "2029-06-01",
     });
+  });
+});
+
+describe("daysBetween", () => {
+  it("counts whole calendar days in UTC", () => {
+    expect(daysBetween("2026-11-06", "2026-11-27")).toBe(21);
+    expect(daysBetween("2026-11-27", "2026-11-27")).toBe(0);
+  });
+});
+
+describe("overduePercent", () => {
+  it("grows by 100 for every full weekly period without activity", () => {
+    expect(overduePercent("2026-11-06", "2026-11-27", "week", 1)).toBe(300);
+    expect(overduePercent("2026-11-20", "2026-11-27", "week", 1)).toBe(100);
+  });
+
+  it("treats a commitment with no activity ever as one period overdue", () => {
+    expect(overduePercent(null, "2026-11-27", "week", 1)).toBe(100);
+    expect(overduePercent(null, "2026-11-27", "month", 1)).toBe(100);
+  });
+
+  it("counts from the start date when the commitment has no activity", () => {
+    expect(overduePercent(null, "2026-11-27", "week", 1, "2026-11-06")).toBe(
+      300,
+    );
+    expect(overduePercent(null, "2026-11-27", "week", 1, "2026-11-27")).toBe(
+      100,
+    );
+  });
+
+  it("uses the full multi-period window as the denominator", () => {
+    expect(overduePercent("2026-11-06", "2026-11-27", "week", 2)).toBe(150);
   });
 });

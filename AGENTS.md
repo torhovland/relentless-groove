@@ -13,13 +13,16 @@ cadence such as "30 minutes every week".
 - Everything is **captured** into an inbox, then **clarified** into a next
   action, a waiting-for item, a someday/maybe note, or a completed task.
 - A **project** is an outcome that needs more than one action. A project without
-  a next action is **stalled**, and the weekly review surfaces it.
+  a next action is **stalled**, and the review surfaces it.
 - An **area** is an ongoing responsibility such as Health, Work or Home.
 - A **routine** carries a cadence amount, unit and period. The user logs effort
   against it, and the current period's progress decides whether it is due.
-- **Today** shows the actions scheduled or due today, plus the routines that
-  still need effort this period. **Weekly review** shows the inbox, stalled
-  projects and due routines.
+- A **scheduled task** is done once every period, such as "once every week".
+  The built-in **Review** is a scheduled task that can be edited but not
+  deleted.
+- **Today** shows the actions scheduled or due today, plus the routines and
+  scheduled tasks that still need effort this period. **Review** shows the
+  inbox, stalled projects, due routines and due scheduled tasks.
 
 The project is in active development: investigate unfamiliar files before
 modifying or deleting them; they may be someone's work in progress.
@@ -38,7 +41,8 @@ saying why it cannot be a utility, and never hard-code a UI colour. The
 component library is in `apps/web/src/components/` (`Modal` owns every dialog and
 `ConfirmDialog` builds every destructive confirmation on it), and each page or
 feature lives in its own directory under `apps/web/src/` (`today/`, `inbox/`,
-`next/`, `projects/`, `routines/`, `review/`, `tasks/`, `settings/`, `admin/`)
+`next/`, `projects/`, `routines/`, `scheduledTasks/`, `review/`, `tasks/`,
+`settings/`, `admin/`)
 beside its tests; `apps/web/src/rootModules.test.ts` keeps the root to the
 shared plumbing ADR 0059 lists, so a new flat module fails the unit suite. See
 `docs/specs/web-component-library.md` and `docs/specs/modal-dialog.md`.
@@ -224,7 +228,8 @@ Every spec under `docs/specs/`, grouped by area; `scripts/docs.test.ts` fails wh
 a spec is missing.
 
 **Product:** `docs/specs/gtd-workflow.md`, `docs/specs/routines.md`,
-`docs/specs/clarify-panel.md`, `docs/specs/dashboard.md`.
+`docs/specs/scheduled-tasks.md`, `docs/specs/clarify-panel.md`,
+`docs/specs/dashboard.md`.
 
 **Web:** `docs/specs/accessibility-lint.md`, `docs/specs/modal-dialog.md`,
 `docs/specs/pwa.md`, `docs/specs/web-api-base-url.md`,

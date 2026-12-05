@@ -60,3 +60,31 @@ export function cadenceRange(
   const start = addDays(addPeriods(end, -step, period), 1);
   return { start, end };
 }
+
+/** Whole calendar days from `start` to `end`, both read as UTC dates. */
+export function daysBetween(start: string, end: string): number {
+  const startTime = Date.parse(`${start}T00:00:00Z`);
+  const endTime = Date.parse(`${end}T00:00:00Z`);
+  return Math.round((endTime - startTime) / (24 * 60 * 60 * 1000));
+}
+
+/**
+ * How overdue a recurring commitment is when its current rolling window has no
+ * activity. One full window without activity is 100%; three weekly windows are
+ * 300%. A commitment with no activity ever is treated as one full window
+ * overdue so it is due immediately and ranks by its age after that.
+ */
+export function overduePercent(
+  lastActivityDate: string | null,
+  today: string,
+  period: Period,
+  every: number,
+  startDate: string | null = null,
+): number {
+  const range = cadenceRange(today, period, every);
+  const windowDays = Math.max(1, daysBetween(range.start, range.end) + 1);
+  const baseline = lastActivityDate ?? startDate;
+  const elapsedDays =
+    baseline === null ? windowDays : Math.max(0, daysBetween(baseline, today));
+  return Math.max(100, Math.round((elapsedDays / windowDays) * 100));
+}

@@ -3,11 +3,17 @@ import {
   type Dashboard,
   type Project,
   type Routine,
+  type ScheduledTask,
   type Task,
 } from "@relentless-groove/shared";
 import { Hono } from "hono";
 import { getUser } from "../auth/middleware.js";
-import type { ProjectStore, RoutineStore, TaskStore } from "../gtd/stores.js";
+import type {
+  ProjectStore,
+  RoutineStore,
+  ScheduledTaskStore,
+  TaskStore,
+} from "../gtd/stores.js";
 import { dateQuerySchema, requestedDate } from "../http/query.js";
 import { zValidator } from "../http/validation.js";
 
@@ -66,12 +72,16 @@ function buildDashboard(
   tasks: Task[],
   projects: Project[],
   routines: Routine[],
+  scheduledTasks: ScheduledTask[],
 ): Dashboard {
   const inbox = oldestFirst(tasks.filter((task) => task.status === "inbox"));
   const waiting = tasks.filter((task) => task.status === "waiting");
   const nextActions = tasks.filter((task) => task.status === "next");
   const activeRoutines = routines.filter((routine) => routine.active);
   const routinesDue = activeRoutines.filter((routine) => routine.progress.due);
+  const scheduledTasksDue = scheduledTasks.filter(
+    (scheduledTask) => scheduledTask.progress.due,
+  );
 
   return {
     date,
@@ -81,6 +91,8 @@ function buildDashboard(
     nextActions,
     routines: activeRoutines,
     routinesDue,
+    scheduledTasks,
+    scheduledTasksDue,
     contextTags: contextTags(tasks),
     delegates: delegateNames(tasks),
     counts: {
@@ -90,6 +102,7 @@ function buildDashboard(
       someday: tasks.filter((task) => task.status === "someday").length,
       activeProjects: projects.length,
       routinesDue: routinesDue.length,
+      scheduledTasksDue: scheduledTasksDue.length,
     },
     review: {
       projectsWithoutNextAction: stalledProjects(projects, tasks),
@@ -102,6 +115,7 @@ export function createDashboardRoute(
   tasks: TaskStore,
   projects: ProjectStore,
   routines: RoutineStore,
+  scheduledTasks: ScheduledTaskStore,
 ): Hono {
   return new Hono().get(
     "/",
@@ -109,14 +123,22 @@ export function createDashboardRoute(
     async (c) => {
       const userId = getUser(c).id;
       const date = requestedDate(c.req.valid("query").date);
-      const [allTasks, activeProjects, allRoutines] = await Promise.all([
-        tasks.list(userId),
-        projects.list(userId, "active"),
-        routines.list(userId, date),
-      ]);
+      const [allTasks, activeProjects, allRoutines, allScheduledTasks] =
+        await Promise.all([
+          tasks.list(userId),
+          projects.list(userId, "active"),
+          routines.list(userId, date),
+          scheduledTasks.list(userId, date),
+        ]);
       return c.json(
         dashboardSchema.parse(
-          buildDashboard(date, allTasks, activeProjects, allRoutines),
+          buildDashboard(
+            date,
+            allTasks,
+            activeProjects,
+            allRoutines,
+            allScheduledTasks,
+          ),
         ),
       );
     },

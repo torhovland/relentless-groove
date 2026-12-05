@@ -22,7 +22,7 @@ export const projectStatusSchema = z.enum(["active", "someday", "done"]);
 
 export type ProjectStatus = z.infer<typeof projectStatusSchema>;
 
-/** How often a routine should be worked on. */
+/** How often a routine or scheduled task should be worked on. */
 const routinePeriodSchema = z.enum(["day", "week", "month", "year"]);
 
 export type RoutinePeriod = z.infer<typeof routinePeriodSchema>;
@@ -198,6 +198,13 @@ const routineProgressSchema = z.object({
   complete: z.boolean(),
   /** Not complete and the current period is under way. */
   due: z.boolean(),
+  /** The most recent date any effort was logged, or null before the first log. */
+  lastActivityDate: dateSchema.nullable(),
+  /**
+   * How overdue the routine is when the current period has no activity. It is
+   * at least 100 and grows by 100 for every further period without effort.
+   */
+  overduePercent: z.number(),
 });
 
 export type RoutineProgress = z.infer<typeof routineProgressSchema>;
@@ -275,6 +282,86 @@ export const routineLogCreateSchema = z.object({
 
 export type RoutineLogCreate = z.infer<typeof routineLogCreateSchema>;
 
+/** The completion state of a scheduled task in its current rolling period. */
+const scheduledTaskProgressSchema = z.object({
+  periodStart: dateSchema,
+  periodEnd: dateSchema,
+  /** Done at least once inside the current period. */
+  completed: z.boolean(),
+  /** Not completed and the current period is under way. */
+  due: z.boolean(),
+  /** The most recent date the task was completed, or null before its first completion. */
+  lastCompletedDate: dateSchema.nullable(),
+  /**
+   * How overdue the task is when the current period has no completion. It is
+   * at least 100 and grows by 100 for every further period without a completion.
+   */
+  overduePercent: z.number(),
+});
+
+export type ScheduledTaskProgress = z.infer<typeof scheduledTaskProgressSchema>;
+
+/** A task that is done once every cadence, such as "once every week". */
+export const scheduledTaskSchema = z.object({
+  id: idSchema,
+  title: z.string(),
+  notes: z.string().nullable(),
+  cadenceEvery: z.number().int().positive(),
+  cadencePeriod: routinePeriodSchema,
+  /** The built-in review task is editable but cannot be deleted. */
+  builtIn: z.boolean(),
+  progress: scheduledTaskProgressSchema,
+  createdAt: z.string().datetime(),
+  updatedAt: z.string().datetime(),
+});
+
+export type ScheduledTask = z.infer<typeof scheduledTaskSchema>;
+
+export const scheduledTaskCreateSchema = z.object({
+  title: titleSchema,
+  notes: notesSchema.optional(),
+  cadenceEvery: z.number().int().positive().max(100).default(1),
+  cadencePeriod: routinePeriodSchema.default("week"),
+});
+
+export type ScheduledTaskCreate = z.infer<typeof scheduledTaskCreateSchema>;
+
+export const scheduledTaskUpdateSchema = z
+  .object({
+    title: titleSchema.optional(),
+    notes: notesSchema.optional(),
+    cadenceEvery: z.number().int().positive().max(100).optional(),
+    cadencePeriod: routinePeriodSchema.optional(),
+  })
+  .refine(
+    (value) => Object.values(value).some((entry) => entry !== undefined),
+    {
+      message: "Provide at least one field",
+    },
+  );
+
+export type ScheduledTaskUpdate = z.infer<typeof scheduledTaskUpdateSchema>;
+
+/** One date on which a scheduled task was completed. */
+export const scheduledTaskCompletionSchema = z.object({
+  id: idSchema,
+  scheduledTaskId: idSchema,
+  date: dateSchema,
+  createdAt: z.string().datetime(),
+});
+
+export type ScheduledTaskCompletion = z.infer<
+  typeof scheduledTaskCompletionSchema
+>;
+
+export const scheduledTaskCompletionCreateSchema = z.object({
+  date: dateSchema.optional(),
+});
+
+export type ScheduledTaskCompletionCreate = z.infer<
+  typeof scheduledTaskCompletionCreateSchema
+>;
+
 export const deletedSchema = z.object({ deleted: z.literal(true) });
 export type Deleted = z.infer<typeof deletedSchema>;
 
@@ -290,6 +377,11 @@ export type TaskList = z.infer<typeof taskListSchema>;
 export const routineListSchema = z.object({ routines: z.array(routineSchema) });
 export type RoutineList = z.infer<typeof routineListSchema>;
 
+export const scheduledTaskListSchema = z.object({
+  scheduledTasks: z.array(scheduledTaskSchema),
+});
+export type ScheduledTaskList = z.infer<typeof scheduledTaskListSchema>;
+
 export const dashboardSchema = z.object({
   date: dateSchema,
   inbox: z.array(taskSchema),
@@ -298,6 +390,8 @@ export const dashboardSchema = z.object({
   nextActions: z.array(taskSchema),
   routines: z.array(routineSchema),
   routinesDue: z.array(routineSchema),
+  scheduledTasks: z.array(scheduledTaskSchema),
+  scheduledTasksDue: z.array(scheduledTaskSchema),
   /** Every context tag already used, for the clarify autocomplete. */
   contextTags: z.array(z.string()),
   /** Every person a waiting-for item is assigned to, for autocomplete. */
@@ -309,6 +403,7 @@ export const dashboardSchema = z.object({
     someday: z.number().int(),
     activeProjects: z.number().int(),
     routinesDue: z.number().int(),
+    scheduledTasksDue: z.number().int(),
   }),
   review: z.object({
     projectsWithoutNextAction: z.array(projectSchema),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import type { RoutineRow } from "../db/schema.js";
-import { toRoutine } from "./serialize.js";
+import type { RoutineRow, ScheduledTaskRow } from "../db/schema.js";
+import { toRoutine, toScheduledTask } from "./serialize.js";
 
 function routine(overrides: Partial<RoutineRow> = {}): RoutineRow {
   return {
@@ -41,6 +41,8 @@ describe("toRoutine", () => {
       remaining: 15,
       complete: false,
       due: true,
+      lastActivityDate: "2026-11-27",
+      overduePercent: 100,
     });
   });
 
@@ -106,5 +108,78 @@ describe("toRoutine", () => {
 
     expect(parsed.progress.periodStart).toBe("2025-11-28");
     expect(parsed.progress.periodEnd).toBe("2026-11-27");
+  });
+
+  it("measures how overdue a routine with no activity this period is", () => {
+    const parsed = toRoutine(
+      routine({ cadencePeriod: "week" }),
+      [{ date: "2026-11-06", amount: 10 }],
+      "2026-11-27",
+    );
+
+    expect(parsed.progress.amount).toBe(0);
+    expect(parsed.progress.lastActivityDate).toBe("2026-11-06");
+    expect(parsed.progress.overduePercent).toBe(300);
+  });
+});
+
+function scheduledTask(
+  overrides: Partial<ScheduledTaskRow> = {},
+): ScheduledTaskRow {
+  return {
+    id: 1,
+    userId: 1,
+    title: "Review",
+    notes: null,
+    cadenceEvery: 1,
+    cadencePeriod: "week",
+    builtIn: true,
+    createdAt: new Date("2026-10-01T00:00:00Z"),
+    updatedAt: new Date("2026-10-01T00:00:00Z"),
+    ...overrides,
+  };
+}
+
+describe("toScheduledTask", () => {
+  it("is completed by a completion inside the rolling week", () => {
+    const parsed = toScheduledTask(
+      scheduledTask(),
+      [{ date: "2026-11-20" }, { date: "2026-11-27" }],
+      "2026-11-27",
+    );
+
+    expect(parsed.progress).toEqual({
+      periodStart: "2026-11-21",
+      periodEnd: "2026-11-27",
+      completed: true,
+      due: false,
+      lastCompletedDate: "2026-11-27",
+      overduePercent: 100,
+    });
+  });
+
+  it("is overdue when the last completion is three weekly periods ago", () => {
+    const parsed = toScheduledTask(
+      scheduledTask(),
+      [{ date: "2026-11-06" }],
+      "2026-11-27",
+    );
+
+    expect(parsed.progress.completed).toBe(false);
+    expect(parsed.progress.due).toBe(true);
+    expect(parsed.progress.lastCompletedDate).toBe("2026-11-06");
+    expect(parsed.progress.overduePercent).toBe(300);
+  });
+
+  it("counts from its creation when it has never been completed", () => {
+    const parsed = toScheduledTask(
+      scheduledTask({ createdAt: new Date("2026-11-06T00:00:00Z") }),
+      [],
+      "2026-11-27",
+    );
+
+    expect(parsed.progress.completed).toBe(false);
+    expect(parsed.progress.lastCompletedDate).toBeNull();
+    expect(parsed.progress.overduePercent).toBe(300);
   });
 });

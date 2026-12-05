@@ -24,6 +24,8 @@ function routine(overrides: Partial<Routine> = {}): Routine {
       remaining: 20,
       complete: false,
       due: true,
+      lastActivityDate: "2026-11-27",
+      overduePercent: 100,
     },
     createdAt: "2026-11-23T09:00:00.000Z",
     updatedAt: "2026-11-23T09:00:00.000Z",

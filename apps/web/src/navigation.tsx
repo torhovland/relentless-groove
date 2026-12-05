@@ -24,7 +24,12 @@ const PAGE_DEFINITIONS = {
   next: { path: "/next", label: "Next actions", wide: false },
   projects: { path: "/projects", label: "Projects", wide: false },
   routines: { path: "/routines", label: "Routines", wide: false },
-  review: { path: "/review", label: "Weekly review", wide: false },
+  scheduledTasks: {
+    path: "/scheduled-tasks",
+    label: "Scheduled tasks",
+    wide: false,
+  },
+  review: { path: "/review", label: "Review", wide: false },
   settings: { path: "/settings", label: "Settings", wide: false },
   admin: { path: "/admin", label: "Admin", wide: false },
 } as const satisfies Record<string, PageDefinition>;

@@ -8,6 +8,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
 
@@ -235,3 +236,76 @@ export const routineLogs = pgTable(
 
 export type RoutineLogRow = typeof routineLogs.$inferSelect;
 export type NewRoutineLogRow = typeof routineLogs.$inferInsert;
+
+/**
+ * A task done once every cadence, such as "once every week". The built-in
+ * review row is created for each account, can be edited but never deleted.
+ */
+export const scheduledTasks = pgTable(
+  "scheduled_tasks",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    cadenceEvery: integer("cadence_every").notNull().default(1),
+    cadencePeriod: text("cadence_period", { enum: ROUTINE_PERIODS })
+      .notNull()
+      .default("week"),
+    builtIn: boolean("built_in").notNull().default(false),
+    ...timestamps,
+  },
+  (table) => [
+    index("scheduled_tasks_user_id_idx").on(table.userId),
+    uniqueIndex("scheduled_tasks_user_id_built_in_idx")
+      .on(table.userId)
+      .where(sql`${table.builtIn}`),
+    check(
+      "scheduled_tasks_cadence_every_check",
+      sql`${table.cadenceEvery} > 0`,
+    ),
+    check(
+      "scheduled_tasks_cadence_period_check",
+      sqlInList(table.cadencePeriod, ROUTINE_PERIODS),
+    ),
+  ],
+);
+
+export type ScheduledTaskRow = typeof scheduledTasks.$inferSelect;
+export type NewScheduledTaskRow = typeof scheduledTasks.$inferInsert;
+
+/** One date on which a scheduled task was completed. */
+export const scheduledTaskCompletions = pgTable(
+  "scheduled_task_completions",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    scheduledTaskId: integer("scheduled_task_id")
+      .notNull()
+      .references(() => scheduledTasks.id, { onDelete: "cascade" }),
+    date: text("date").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("scheduled_task_completions_task_id_date_idx").on(
+      table.scheduledTaskId,
+      table.date,
+    ),
+    index("scheduled_task_completions_user_id_idx").on(table.userId),
+    check(
+      "scheduled_task_completions_date_check",
+      sql`length(${table.date}) = 10`,
+    ),
+  ],
+);
+
+export type ScheduledTaskCompletionRow =
+  typeof scheduledTaskCompletions.$inferSelect;
+export type NewScheduledTaskCompletionRow =
+  typeof scheduledTaskCompletions.$inferInsert;
