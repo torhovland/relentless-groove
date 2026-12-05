@@ -24,6 +24,10 @@ export interface ClarifyActionsProps {
   setRoutineEvery: (value: string) => void;
   routinePeriod: RoutinePeriod;
   setRoutinePeriod: (value: RoutinePeriod) => void;
+  scheduleEvery: string;
+  setScheduleEvery: (value: string) => void;
+  schedulePeriod: RoutinePeriod;
+  setSchedulePeriod: (value: RoutinePeriod) => void;
   deferTags: string;
   setDeferTags: (value: string) => void;
   multiAction: boolean;
@@ -36,6 +40,7 @@ export interface ClarifyActionsProps {
   onDelegate: () => void;
   onCalendar: () => void;
   onRoutine: () => void;
+  onSchedule: () => void;
   onDefer: () => void;
 }
 
@@ -71,6 +76,66 @@ function NotActionable({
   );
 }
 
+function ScheduleOutcome({
+  busy,
+  scheduleEvery,
+  setScheduleEvery,
+  schedulePeriod,
+  setSchedulePeriod,
+  onSchedule,
+}: Pick<
+  ClarifyActionsProps,
+  | "busy"
+  | "scheduleEvery"
+  | "setScheduleEvery"
+  | "schedulePeriod"
+  | "setSchedulePeriod"
+  | "onSchedule"
+>) {
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <span className="pb-2 text-sm text-muted-foreground">Once</span>
+      <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+        Every
+        <Input
+          type="number"
+          min="1"
+          step="1"
+          value={scheduleEvery}
+          disabled={busy}
+          onChange={(event) => setScheduleEvery(event.target.value)}
+          size="sm"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+        Period
+        <Select
+          value={schedulePeriod}
+          disabled={busy}
+          onChange={(event) =>
+            setSchedulePeriod(event.target.value as RoutinePeriod)
+          }
+        >
+          {PERIODS.map((period) => (
+            <option key={period} value={period}>
+              {period}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={busy}
+        onClick={onSchedule}
+      >
+        Schedule
+      </Button>
+    </div>
+  );
+}
+
 function TaskOutcomes({
   busy,
   delegates,
@@ -86,10 +151,15 @@ function TaskOutcomes({
   setRoutineEvery,
   routinePeriod,
   setRoutinePeriod,
+  scheduleEvery,
+  setScheduleEvery,
+  schedulePeriod,
+  setSchedulePeriod,
   onDone,
   onDelegate,
   onCalendar,
   onRoutine,
+  onSchedule,
 }: Pick<
   ClarifyActionsProps,
   | "busy"
@@ -106,10 +176,15 @@ function TaskOutcomes({
   | "setRoutineEvery"
   | "routinePeriod"
   | "setRoutinePeriod"
+  | "scheduleEvery"
+  | "setScheduleEvery"
+  | "schedulePeriod"
+  | "setSchedulePeriod"
   | "onDone"
   | "onDelegate"
   | "onCalendar"
   | "onRoutine"
+  | "onSchedule"
 >) {
   const delegateListId = useId();
 
@@ -238,6 +313,15 @@ function TaskOutcomes({
           Routine
         </Button>
       </div>
+
+      <ScheduleOutcome
+        busy={busy}
+        scheduleEvery={scheduleEvery}
+        setScheduleEvery={setScheduleEvery}
+        schedulePeriod={schedulePeriod}
+        setSchedulePeriod={setSchedulePeriod}
+        onSchedule={onSchedule}
+      />
     </>
   );
 }

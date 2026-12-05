@@ -26,6 +26,9 @@ item. It always works on the oldest item (`createdAt`, ascending).
 - **Routine**, with an amount of minutes, an interval and a period (day, week,
   month or year). This creates a routine with that cadence and removes the
   inbox item; the routine is the commitment from then on.
+- **Schedule**, with an interval and a period, directly below the routine row.
+  The row reads `Once every n period` and creates a scheduled task with that
+  cadence, then removes the inbox item.
 - **Defer**, with optional context tags. Tags are free text, so a new tag is
   created by typing it, and tags already used auto-complete. Deferred items
   become `next`. A checkbox asks whether the outcome needs more than one
@@ -36,24 +39,27 @@ item. It always works on the oldest item (`createdAt`, ascending).
 ## Next actions panel
 
 After the Clarify panel, Today shows a separate Next actions panel whenever
-there is at least one next action. It lists the work that can be done now:
+there is work to show. It lists the work that can be done now:
 
 1. Calendar items whose scheduled date and time have passed, longest expired
    first, with a label such as `expired 2 days ago`.
-2. Routines, most unfulfilled first (the largest share of the target missing,
-   with a longer rolling window breaking a tie), with the remaining amount and a
-   minutes field plus a start/stop timer.
+2. Routines and scheduled tasks together, most overdue or unfulfilled first,
+   with a longer rolling window breaking a tie. A routine shows its remaining
+   amount and a minutes field plus a start/stop timer. A scheduled task shows
+   `319% overdue`, or `Done 3 days ago` on its page, and a **Done it now** link.
 3. A freshly shuffled list of the remaining next actions.
 
 Every task line has a **Done it now** link. A routine line never does; it logs
-minutes or timer effort instead so the cadence progress advances.
+minutes or timer effort instead so the cadence progress advances. A scheduled
+task line completes the task. The built-in Review line also links to the review
+page. Fulfilled routines and done scheduled tasks are not next actions.
 
 ## Data and API
 
 Tasks carry `contexts` (a string array), `delegatedTo` and `scheduledTime`
 (`HH:MM`). `context` mirrors the first tag for clients that predate multiple
-tags. The dashboard adds `nextActions`, `routines`, `contextTags` and
-`delegates` for the panels. The pure ordering and expiry rules live in
+tags. The dashboard adds `nextActions`, `routines`, `scheduledTasks`,
+`contextTags` and `delegates` for the panels. The pure ordering and expiry rules live in
 `apps/web/src/clarify/clarify.ts`; the clarify panel is
 `apps/web/src/clarify/ClarifyPanel.tsx` and the Next actions panel is
 `apps/web/src/today/NextActionsPanel.tsx`.

@@ -1,4 +1,4 @@
-import type { Routine, Task } from "@relentless-groove/shared";
+import type { Routine, ScheduledTask, Task } from "@relentless-groove/shared";
 import { useMemo } from "react";
 import {
   expiredCalendarTasks,
@@ -9,9 +9,12 @@ import type { WallClock } from "../clarify/clarify";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
+import { useNavigate } from "../navigation";
 import {
   cadenceLabel,
-  sortByUnfulfilled,
+  scheduledTaskCadenceLabel,
+  scheduledTaskStatusLabel,
+  sortRecurringWork,
   unfulfilledLabel,
 } from "../routines/cadence";
 import { RoutineEffortForm } from "../routines/RoutineEffortForm";
@@ -56,10 +59,12 @@ function TaskLine({ task, busy, onComplete, suffix }: TaskLineProps) {
 export interface NextActionsPanelProps {
   tasks: Task[];
   routines: Routine[];
+  scheduledTasks: ScheduledTask[];
   now: WallClock;
   busy: boolean;
   error: string | null;
   onComplete: (task: Task) => void;
+  onCompleteScheduled: (task: ScheduledTask) => void;
   onLog: (routine: Routine, amount: number) => Promise<void>;
 }
 
@@ -71,12 +76,15 @@ export interface NextActionsPanelProps {
 export function NextActionsPanel({
   tasks,
   routines,
+  scheduledTasks,
   now,
   busy,
   error,
   onComplete,
+  onCompleteScheduled,
   onLog,
 }: NextActionsPanelProps) {
+  const navigate = useNavigate();
   const { expired, random } = useMemo(() => {
     const overdue = expiredCalendarTasks(tasks, now);
     const expiredIds = new Set(overdue.map((task) => task.id));
@@ -85,9 +93,23 @@ export function NextActionsPanel({
       random: shuffled(tasks.filter((task) => !expiredIds.has(task.id))),
     };
   }, [tasks, now]);
-  const routineList = useMemo(() => sortByUnfulfilled(routines), [routines]);
+  const recurring = useMemo(
+    () =>
+      sortRecurringWork([
+        ...routines
+          .filter((routine) => routine.active && !routine.progress.complete)
+          .map((routine) => ({ kind: "routine" as const, routine })),
+        ...scheduledTasks
+          .filter((task) => !task.progress.completed)
+          .map((scheduledTask) => ({
+            kind: "scheduledTask" as const,
+            scheduledTask,
+          })),
+      ]),
+    [routines, scheduledTasks],
+  );
 
-  if (tasks.length === 0) {
+  if (tasks.length === 0 && recurring.length === 0) {
     return null;
   }
 
@@ -118,31 +140,76 @@ export function NextActionsPanel({
         </div>
       )}
 
-      {routineList.length > 0 && (
+      {recurring.length > 0 && (
         <div className="flex flex-col gap-2">
-          <h3 className="text-base font-semibold">Routines</h3>
+          <h3 className="text-base font-semibold">
+            Routines and scheduled tasks
+          </h3>
           <ul className="flex flex-col gap-2">
-            {routineList.map((routine) => (
-              <li
-                key={routine.id}
-                className="flex flex-col gap-2 rounded border bg-inset p-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
+            {recurring.map((item) =>
+              item.kind === "routine" ? (
+                <li
+                  key={`routine-${item.routine.id}`}
+                  className="flex flex-col gap-2 rounded border bg-inset p-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-base font-medium">
+                        {item.routine.title}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {cadenceLabel(item.routine)} ·{" "}
+                        {unfulfilledLabel(item.routine)}
+                      </p>
+                    </div>
+                    <Badge variant="outline">
+                      {item.routine.cadencePeriod}
+                    </Badge>
+                  </div>
+                  <RoutineEffortForm
+                    routine={item.routine}
+                    busy={busy}
+                    onLog={onLog}
+                  />
+                </li>
+              ) : (
+                <li
+                  key={`scheduled-${item.scheduledTask.id}`}
+                  className="flex flex-wrap items-start justify-between gap-2 rounded border bg-inset p-3"
+                >
                   <div>
-                    <p className="text-base font-medium">{routine.title}</p>
+                    <p className="text-base font-medium">
+                      {item.scheduledTask.title}
+                    </p>
                     <p className="text-sm text-muted-foreground">
-                      {cadenceLabel(routine)} · {unfulfilledLabel(routine)}
+                      {scheduledTaskCadenceLabel(item.scheduledTask)} ·{" "}
+                      {scheduledTaskStatusLabel(item.scheduledTask, now.date)}
                     </p>
                   </div>
-                  <Badge variant="outline">{routine.cadencePeriod}</Badge>
-                </div>
-                <RoutineEffortForm
-                  routine={routine}
-                  busy={busy}
-                  onLog={onLog}
-                />
-              </li>
-            ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {item.scheduledTask.builtIn && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        onClick={() => navigate("review")}
+                      >
+                        Open review
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="linkStrong"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => onCompleteScheduled(item.scheduledTask)}
+                    >
+                      Done it now
+                    </Button>
+                  </div>
+                </li>
+              ),
+            )}
           </ul>
         </div>
       )}

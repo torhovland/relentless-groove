@@ -23,19 +23,28 @@ user's local date. Inactive routines stay visible but are not reported as due.
 See ADR 0062.
 
 The **Routines** page (`/routines`) lists every routine, most unfulfilled first:
-the share of the target still missing decides, and an equal share ranks the
-longer window first, so 15 of 30 minutes over a year is less fulfilled than 15
-of 30 minutes over a week. Each card shows its schedule, current window and
-progress, and accepts an amount or a start/stop timer; stopping the timer logs
-the elapsed minutes. A fractional minute amount is written as whole minutes and
-seconds, so `20.5` reads "20 minutes 30 seconds" rather than a floating point
-number. The Clarify panel reuses the same effort form for its routine list.
+the share of the target still missing decides while there is activity, and an
+overdue routine's percentage decides when the current window has none. An equal
+share ranks the longer window first, so 15 of 30 minutes over a year is less
+fulfilled than 15 of 30 minutes over a week. Each card shows its schedule,
+current window and progress, and accepts an amount or a start/stop timer;
+stopping the timer logs the elapsed minutes. A fractional minute amount is
+written as whole minutes and seconds, so `20.5` reads "20 minutes 30 seconds"
+rather than a floating point number. The Clarify panel reuses the same effort
+form for its routine list. A routine's name, amount, interval and period can be
+edited on its card.
+
+A routine's status text follows the same rule as a scheduled task's overdue
+percentage. With activity in the window and the target unmet it reads
+`10 minutes unfulfilled (50%)`; when the target is met it reads
+`112% fulfilled`; when nothing has been logged in the window it reads
+`319% overdue`. See `docs/specs/scheduled-tasks.md`.
 
 ## Data and API
 
 Routines are served by `/api/routines?date=YYYY-MM-DD`; effort is posted to
 `/api/routines/:id/logs?date=YYYY-MM-DD` and history is read from
 `/api/routines/:id/logs`. The pure progress rule lives in
-`apps/api/src/gtd/serialize.ts`, the cadence window in
+`apps/api/src/gtd/serialize.ts`, the cadence window and overdue percentage in
 `packages/shared/src/date.ts`, and the page's ordering in
 `apps/web/src/routines/cadence.ts`.

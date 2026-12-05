@@ -1,7 +1,9 @@
 import {
   routineLogSchema,
+  scheduledTaskCompletionSchema,
   taskSchema,
   type Routine,
+  type ScheduledTask,
   type Task,
 } from "@relentless-groove/shared";
 import { useState } from "react";
@@ -56,5 +58,16 @@ export function useNextActionsWork({ date, onChanged }: Options) {
           { method: "POST", json: { amount } },
         ),
       ),
+    completeScheduled: (task: ScheduledTask) => {
+      void perform(() =>
+        requestParsed(
+          `/api/scheduled-tasks/${task.id}/completions?date=${date}`,
+          auth,
+          scheduledTaskCompletionSchema,
+          "Completing the scheduled task",
+          { method: "POST", json: {} },
+        ),
+      );
+    },
   };
 }

@@ -8,6 +8,7 @@ import {
   type Area,
   type Project,
   type Routine,
+  type RoutineUpdate,
 } from "@relentless-groove/shared";
 import { useState } from "react";
 import { useAuth } from "../auth";
@@ -26,6 +27,7 @@ import {
   unfulfilledLabel,
 } from "./cadence";
 import { RoutineCreateForm } from "./RoutineCreateForm";
+import { RoutineEditForm } from "./RoutineEditForm";
 import { RoutineEffortForm } from "./RoutineEffortForm";
 
 interface RoutineCardProps {
@@ -35,6 +37,7 @@ interface RoutineCardProps {
   busy: boolean;
   onLog: (routine: Routine, amount: number) => Promise<void>;
   onToggle: (routine: Routine) => void;
+  onUpdate: (routine: Routine, update: RoutineUpdate) => Promise<void>;
   onDelete: (routine: Routine) => void;
 }
 
@@ -45,9 +48,11 @@ function RoutineCard({
   busy,
   onLog,
   onToggle,
+  onUpdate,
   onDelete,
 }: RoutineCardProps) {
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState(false);
   const area = areas.find((entry) => entry.id === routine.areaId);
   const project = projects.find((entry) => entry.id === routine.projectId);
   const percent = Math.min(
@@ -68,11 +73,18 @@ function RoutineCard({
         </div>
         <div className="flex flex-wrap gap-2">
           {!routine.active && <Badge variant="outline">Paused</Badge>}
-          {routine.active && routine.progress.complete && (
-            <Badge variant="accent">Done this {routine.cadencePeriod}</Badge>
-          )}
-          {routine.active && routine.progress.due && (
-            <Badge variant="danger">{unfulfilledLabel(routine)}</Badge>
+          {routine.active && (
+            <Badge
+              variant={
+                routine.progress.complete
+                  ? "accent"
+                  : routine.progress.amount > 0
+                    ? "outline"
+                    : "danger"
+              }
+            >
+              {unfulfilledLabel(routine)}
+            </Badge>
           )}
         </div>
       </div>
@@ -106,7 +118,19 @@ function RoutineCard({
         </p>
       </div>
 
-      <RoutineEffortForm routine={routine} busy={busy} onLog={onLog} />
+      {editing ? (
+        <RoutineEditForm
+          routine={routine}
+          busy={busy}
+          onSave={async (entry, update) => {
+            await onUpdate(entry, update);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <RoutineEffortForm routine={routine} busy={busy} onLog={onLog} />
+      )}
 
       <div className="flex flex-wrap gap-2">
         <Button
@@ -117,6 +141,15 @@ function RoutineCard({
           onClick={() => onToggle(routine)}
         >
           {routine.active ? "Pause" : "Resume"}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          disabled={busy}
+          onClick={() => setEditing((value) => !value)}
+        >
+          {editing ? "Cancel edit" : "Edit"}
         </Button>
         <Button
           type="button"
@@ -203,6 +236,22 @@ export function RoutinesPage() {
     }
   }
 
+  async function update(routine: Routine, patch: RoutineUpdate): Promise<void> {
+    setBusyId(routine.id);
+    try {
+      await requestParsed(
+        `/api/routines/${routine.id}?date=${today}`,
+        auth,
+        routineSchema,
+        "Updating the routine",
+        { method: "PATCH", json: patch },
+      );
+      routines.reload();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function remove(routine: Routine): Promise<void> {
     setBusyId(routine.id);
     try {
@@ -249,6 +298,7 @@ export function RoutinesPage() {
           busy={busyId === routine.id}
           onLog={logEffort}
           onToggle={(entry) => void toggle(entry)}
+          onUpdate={update}
           onDelete={(entry) => void remove(entry)}
         />
       ))}

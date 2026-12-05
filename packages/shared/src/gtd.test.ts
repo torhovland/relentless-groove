@@ -4,6 +4,9 @@ import {
   projectCreateSchema,
   routineCreateSchema,
   routineLogCreateSchema,
+  scheduledTaskCompletionCreateSchema,
+  scheduledTaskCreateSchema,
+  scheduledTaskUpdateSchema,
   taskCreateSchema,
   taskStatusSchema,
   taskUpdateSchema,
@@ -114,6 +117,38 @@ describe("routine schemas", () => {
     expect(routineLogCreateSchema.parse({ amount: 15 }).date).toBeUndefined();
     expect(
       routineLogCreateSchema.parse({ amount: 15, date: "2026-11-27" }).date,
+    ).toBe("2026-11-27");
+  });
+});
+
+describe("scheduled task schemas", () => {
+  it("represents once every period and defaults the cadence", () => {
+    expect(
+      scheduledTaskCreateSchema.parse({ title: "Water the plants" }),
+    ).toMatchObject({ cadenceEvery: 1, cadencePeriod: "week" });
+    expect(
+      scheduledTaskCreateSchema.parse({
+        title: "Deep clean",
+        cadenceEvery: 3,
+        cadencePeriod: "month",
+      }),
+    ).toMatchObject({ cadenceEvery: 3, cadencePeriod: "month" });
+  });
+
+  it("rejects an empty update and a non-positive interval", () => {
+    expect(() => scheduledTaskUpdateSchema.parse({})).toThrow();
+    expect(() =>
+      scheduledTaskCreateSchema.parse({
+        title: "Water the plants",
+        cadenceEvery: 0,
+      }),
+    ).toThrow();
+  });
+
+  it("accepts a completion with or without a date", () => {
+    expect(scheduledTaskCompletionCreateSchema.parse({}).date).toBeUndefined();
+    expect(
+      scheduledTaskCompletionCreateSchema.parse({ date: "2026-11-27" }).date,
     ).toBe("2026-11-27");
   });
 });

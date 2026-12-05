@@ -6,6 +6,7 @@ import { NextActionsPage } from "./next/NextActionsPage";
 import { ProjectsPage } from "./projects/ProjectsPage";
 import { ReviewPage } from "./review/ReviewPage";
 import { RoutinesPage } from "./routines/RoutinesPage";
+import { ScheduledTasksPage } from "./scheduledTasks/ScheduledTasksPage";
 import { SettingsPage } from "./settings/SettingsPage";
 import { TodayPage } from "./today/TodayPage";
 
@@ -22,6 +23,7 @@ const PAGE_RENDERERS: Record<Page, PageRenderer> = {
   next: () => <NextActionsPage />,
   projects: () => <ProjectsPage />,
   routines: () => <RoutinesPage />,
+  scheduledTasks: () => <ScheduledTasksPage />,
   review: () => <ReviewPage />,
   settings: () => <SettingsPage />,
   admin: () => <AdminPage />,

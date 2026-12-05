@@ -5,10 +5,13 @@ import {
   projects,
   routineLogs,
   routines,
+  scheduledTaskCompletions,
+  scheduledTasks,
   tasks,
   type NewAreaRow,
   type NewProjectRow,
   type NewRoutineRow,
+  type NewScheduledTaskRow,
   type NewTaskRow,
 } from "../db/schema.js";
 import {
@@ -16,12 +19,15 @@ import {
   toProject,
   toRoutine,
   toRoutineLog,
+  toScheduledTask,
+  toScheduledTaskCompletion,
   toTask,
 } from "./serialize.js";
 import type {
   AreaStore,
   ProjectStore,
   RoutineStore,
+  ScheduledTaskStore,
   TaskFilter,
   TaskStore,
 } from "./stores.js";
@@ -379,5 +385,135 @@ export const dbRoutineStore: RoutineStore = {
       )
       .orderBy(desc(routineLogs.date), desc(routineLogs.id));
     return rows.map(toRoutineLog);
+  },
+};
+
+/** Makes sure the account has its one built-in review scheduled task. */
+async function ensureReviewTask(userId: number): Promise<void> {
+  await db
+    .insert(scheduledTasks)
+    .values({
+      userId,
+      title: "Review",
+      cadenceEvery: 1,
+      cadencePeriod: "week",
+      builtIn: true,
+    })
+    .onConflictDoNothing();
+}
+
+export const dbScheduledTaskStore: ScheduledTaskStore = {
+  async list(userId, today) {
+    await ensureReviewTask(userId);
+    const rows = await db
+      .select()
+      .from(scheduledTasks)
+      .where(eq(scheduledTasks.userId, userId))
+      .orderBy(desc(scheduledTasks.builtIn), asc(scheduledTasks.title));
+    const completions = await db
+      .select()
+      .from(scheduledTaskCompletions)
+      .where(eq(scheduledTaskCompletions.userId, userId));
+
+    return rows.map((row) =>
+      toScheduledTask(
+        row,
+        completions.filter(
+          (completion) => completion.scheduledTaskId === row.id,
+        ),
+        today,
+      ),
+    );
+  },
+
+  async create(userId, input, today) {
+    const [row] = await db
+      .insert(scheduledTasks)
+      .values({
+        userId,
+        title: input.title,
+        notes: input.notes ?? null,
+        cadenceEvery: input.cadenceEvery,
+        cadencePeriod: input.cadencePeriod,
+        builtIn: false,
+      })
+      .returning();
+    if (!row) {
+      throw new Error("failed to create the scheduled task");
+    }
+    return toScheduledTask(row, [], today);
+  },
+
+  async update(userId, id, input, today) {
+    const values: Partial<NewScheduledTaskRow> = { updatedAt: new Date() };
+    if (input.title !== undefined) values.title = input.title;
+    if (input.notes !== undefined) values.notes = input.notes;
+    if (input.cadenceEvery !== undefined) {
+      values.cadenceEvery = input.cadenceEvery;
+    }
+    if (input.cadencePeriod !== undefined) {
+      values.cadencePeriod = input.cadencePeriod;
+    }
+
+    const [row] = await db
+      .update(scheduledTasks)
+      .set(values)
+      .where(and(eq(scheduledTasks.id, id), eq(scheduledTasks.userId, userId)))
+      .returning();
+    if (!row) {
+      return null;
+    }
+    const completions = await db
+      .select()
+      .from(scheduledTaskCompletions)
+      .where(eq(scheduledTaskCompletions.scheduledTaskId, row.id));
+    return toScheduledTask(row, completions, today);
+  },
+
+  async remove(userId, id) {
+    const [row] = await db
+      .select({ builtIn: scheduledTasks.builtIn })
+      .from(scheduledTasks)
+      .where(and(eq(scheduledTasks.id, id), eq(scheduledTasks.userId, userId)))
+      .limit(1);
+    if (!row) {
+      return "not_found";
+    }
+    if (row.builtIn) {
+      return "protected";
+    }
+    await db
+      .delete(scheduledTasks)
+      .where(and(eq(scheduledTasks.id, id), eq(scheduledTasks.userId, userId)));
+    return "deleted";
+  },
+
+  async addCompletion(userId, scheduledTaskId, input, today) {
+    const [scheduledTask] = await db
+      .select({ id: scheduledTasks.id })
+      .from(scheduledTasks)
+      .where(
+        and(
+          eq(scheduledTasks.id, scheduledTaskId),
+          eq(scheduledTasks.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (!scheduledTask) {
+      return null;
+    }
+
+    const [row] = await db
+      .insert(scheduledTaskCompletions)
+      .values({
+        userId,
+        scheduledTaskId,
+        date: input.date ?? today,
+      })
+      .returning();
+    if (!row) {
+      throw new Error("failed to complete the scheduled task");
+    }
+    return toScheduledTaskCompletion(row);
   },
 };

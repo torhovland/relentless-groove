@@ -3,6 +3,7 @@ import type {
   AreaStore,
   ProjectStore,
   RoutineStore,
+  ScheduledTaskStore,
   TaskStore,
 } from "./gtd/stores.js";
 import type { UserStore } from "./users/store.js";
@@ -24,6 +25,7 @@ export interface AppDependencies {
   projectStore?: ProjectStore | undefined;
   taskStore?: TaskStore | undefined;
   routineStore?: RoutineStore | undefined;
+  scheduledTaskStore?: ScheduledTaskStore | undefined;
 }
 
 /**
@@ -36,4 +38,5 @@ export interface ResolvedAppDependencies extends AppDependencies {
   projectStore: ProjectStore;
   taskStore: TaskStore;
   routineStore: RoutineStore;
+  scheduledTaskStore: ScheduledTaskStore;
 }

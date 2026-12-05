@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Routine, Task } from "@relentless-groove/shared";
+import type { Routine, ScheduledTask, Task } from "@relentless-groove/shared";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextActionsPanel } from "./NextActionsPanel";
@@ -47,9 +47,33 @@ function routine(overrides: Partial<Routine> = {}): Routine {
       remaining: 20,
       complete: false,
       due: true,
+      lastActivityDate: "2026-11-27",
+      overduePercent: 100,
     },
     createdAt: "2026-11-23T09:00:00.000Z",
     updatedAt: "2026-11-23T09:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function scheduledTask(overrides: Partial<ScheduledTask> = {}): ScheduledTask {
+  return {
+    id: 1,
+    title: "Review",
+    notes: null,
+    cadenceEvery: 1,
+    cadencePeriod: "week",
+    builtIn: true,
+    progress: {
+      periodStart: "2026-11-23",
+      periodEnd: "2026-11-29",
+      completed: false,
+      due: true,
+      lastCompletedDate: "2026-11-06",
+      overduePercent: 319,
+    },
+    createdAt: "2026-10-01T09:00:00.000Z",
+    updatedAt: "2026-10-01T09:00:00.000Z",
     ...overrides,
   };
 }
@@ -81,10 +105,12 @@ describe("NextActionsPanel", () => {
             progress: { ...routine().progress, remaining: 40 },
           }),
         ]}
+        scheduledTasks={[scheduledTask()]}
         now={NOW}
         busy={false}
         error={null}
         onComplete={() => (completed += 1)}
+        onCompleteScheduled={() => (completed += 10)}
         onLog={() => Promise.resolve()}
       />,
     );
@@ -98,22 +124,33 @@ describe("NextActionsPanel", () => {
     expect(within(expiredSection).getByText("Old meeting")).toBeDefined();
     expect(screen.getByText(/40 minutes unfulfilled/)).toBeDefined();
     expect(screen.getByText(/10 minutes unfulfilled/)).toBeDefined();
+    expect(screen.getByText(/319% overdue/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Open review" })).toBeDefined();
+
+    const recurringSection = screen.getByText("Routines and scheduled tasks")
+      .parentElement as HTMLElement;
+    await user.click(
+      within(recurringSection).getByRole("button", { name: "Done it now" }),
+    );
+    expect(completed).toBe(10);
 
     await user.click(
       within(expiredSection).getByRole("button", { name: "Done it now" }),
     );
-    expect(completed).toBe(1);
+    expect(completed).toBe(11);
   });
 
-  it("renders nothing when there are no next actions", () => {
+  it("renders nothing when there is no recurring work or next action", () => {
     const { container } = render(
       <NextActionsPanel
         tasks={[]}
-        routines={[routine()]}
+        routines={[]}
+        scheduledTasks={[]}
         now={NOW}
         busy={false}
         error={null}
         onComplete={() => undefined}
+        onCompleteScheduled={() => undefined}
         onLog={() => Promise.resolve()}
       />,
     );

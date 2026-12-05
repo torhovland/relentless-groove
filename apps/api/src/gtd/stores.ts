@@ -11,6 +11,11 @@ import type {
   RoutineLog,
   RoutineLogCreate,
   RoutineUpdate,
+  ScheduledTask,
+  ScheduledTaskCompletion,
+  ScheduledTaskCompletionCreate,
+  ScheduledTaskCreate,
+  ScheduledTaskUpdate,
   Task,
   TaskCreate,
   TaskStatus,
@@ -66,4 +71,29 @@ export interface RoutineStore {
     today: string,
   ): Promise<RoutineLog | null>;
   listLogs(userId: number, routineId: number): Promise<RoutineLog[] | null>;
+}
+
+/** The outcome of deleting a scheduled task, whose built-in row is protected. */
+export type ScheduledTaskRemoveResult = "deleted" | "not_found" | "protected";
+
+export interface ScheduledTaskStore {
+  list(userId: number, today: string): Promise<ScheduledTask[]>;
+  create(
+    userId: number,
+    input: ScheduledTaskCreate,
+    today: string,
+  ): Promise<ScheduledTask>;
+  update(
+    userId: number,
+    id: number,
+    input: ScheduledTaskUpdate,
+    today: string,
+  ): Promise<ScheduledTask | null>;
+  remove(userId: number, id: number): Promise<ScheduledTaskRemoveResult>;
+  addCompletion(
+    userId: number,
+    scheduledTaskId: number,
+    input: ScheduledTaskCompletionCreate,
+    today: string,
+  ): Promise<ScheduledTaskCompletion | null>;
 }
