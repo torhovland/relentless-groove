@@ -93,36 +93,34 @@ function ScheduleOutcome({
   | "onSchedule"
 >) {
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <span className="pb-2 text-sm text-muted-foreground">Once</span>
-      <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-        Every
-        <Input
-          type="number"
-          min="1"
-          step="1"
-          value={scheduleEvery}
-          disabled={busy}
-          onChange={(event) => setScheduleEvery(event.target.value)}
-          size="sm"
-        />
-      </label>
-      <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-        Period
-        <Select
-          value={schedulePeriod}
-          disabled={busy}
-          onChange={(event) =>
-            setSchedulePeriod(event.target.value as RoutinePeriod)
-          }
-        >
-          {PERIODS.map((period) => (
-            <option key={period} value={period}>
-              {period}
-            </option>
-          ))}
-        </Select>
-      </label>
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <span>Once every</span>
+      <Input
+        type="number"
+        min="1"
+        step="1"
+        value={scheduleEvery}
+        disabled={busy}
+        onChange={(event) => setScheduleEvery(event.target.value)}
+        size="sm"
+        className="w-16"
+        aria-label="Scheduled task interval"
+      />
+      <Select
+        value={schedulePeriod}
+        disabled={busy}
+        onChange={(event) =>
+          setSchedulePeriod(event.target.value as RoutinePeriod)
+        }
+        className="w-24"
+        aria-label="Scheduled task period"
+      >
+        {PERIODS.map((period) => (
+          <option key={period} value={period}>
+            {period}
+          </option>
+        ))}
+      </Select>
       <Button
         type="button"
         variant="secondary"
@@ -262,47 +260,45 @@ function TaskOutcomes({
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Minutes
-          <Input
-            type="number"
-            min="0"
-            step="any"
-            value={routineMinutes}
-            disabled={busy}
-            onChange={(event) => setRoutineMinutes(event.target.value)}
-            size="sm"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Every
-          <Input
-            type="number"
-            min="1"
-            step="1"
-            value={routineEvery}
-            disabled={busy}
-            onChange={(event) => setRoutineEvery(event.target.value)}
-            size="sm"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Period
-          <Select
-            value={routinePeriod}
-            disabled={busy}
-            onChange={(event) =>
-              setRoutinePeriod(event.target.value as RoutinePeriod)
-            }
-          >
-            {PERIODS.map((period) => (
-              <option key={period} value={period}>
-                {period}
-              </option>
-            ))}
-          </Select>
-        </label>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <Input
+          type="number"
+          min="0"
+          step="any"
+          value={routineMinutes}
+          disabled={busy}
+          onChange={(event) => setRoutineMinutes(event.target.value)}
+          size="sm"
+          className="w-20"
+          aria-label="Routine amount in minutes"
+        />
+        <span>minutes every</span>
+        <Input
+          type="number"
+          min="1"
+          step="1"
+          value={routineEvery}
+          disabled={busy}
+          onChange={(event) => setRoutineEvery(event.target.value)}
+          size="sm"
+          className="w-16"
+          aria-label="Routine interval"
+        />
+        <Select
+          value={routinePeriod}
+          disabled={busy}
+          onChange={(event) =>
+            setRoutinePeriod(event.target.value as RoutinePeriod)
+          }
+          className="w-24"
+          aria-label="Routine period"
+        >
+          {PERIODS.map((period) => (
+            <option key={period} value={period}>
+              {period}
+            </option>
+          ))}
+        </Select>
         <Button
           type="button"
           variant="secondary"
