@@ -24,11 +24,12 @@ item. It always works on the oldest item (`createdAt`, ascending).
 - **Calendar**, with a date and time. The time defaults to `08:00`. The item
   becomes `next` with `scheduledDate` and `scheduledTime`.
 - **Routine**, with an amount of minutes, an interval and a period (day, week,
-  month or year). This creates a routine with that cadence and removes the
-  inbox item; the routine is the commitment from then on.
+  month or year). The row reads `<minutes> minutes every <n> <period>` on one
+  line without field labels, and creates a routine with that cadence and
+  removes the inbox item; the routine is the commitment from then on.
 - **Schedule**, with an interval and a period, directly below the routine row.
-  The row reads `Once every n period` and creates a scheduled task with that
-  cadence, then removes the inbox item.
+  The row reads `Once every <n> <period>` on one line without field labels and
+  creates a scheduled task with that cadence, then removes the inbox item.
 - **Defer**, with optional context tags. Tags are free text, so a new tag is
   created by typing it, and tags already used auto-complete. Deferred items
   become `next`. A checkbox asks whether the outcome needs more than one
