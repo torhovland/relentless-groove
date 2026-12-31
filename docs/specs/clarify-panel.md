@@ -8,7 +8,10 @@ Today shows the oldest captured item and every outcome for it in one panel.
 ## Behaviour
 
 Below Capture, Today shows a Clarify panel whenever the inbox has at least one
-item. It always works on the oldest item (`createdAt`, ascending).
+item. It always works on the oldest item (`createdAt`, ascending). The item's
+title is an editable field, and the chosen outcome saves the edited title: a
+clarified task keeps it, and a routine or scheduled task created from it uses
+it. An empty title is rejected when an outcome is chosen.
 
 **Not actionable** offers:
 
@@ -32,10 +35,10 @@ item. It always works on the oldest item (`createdAt`, ascending).
   creates a scheduled task with that cadence, then removes the inbox item.
 - **Defer**, with optional context tags. Tags are free text, so a new tag is
   created by typing it, and tags already used auto-complete. Deferred items
-  become `next`. A checkbox asks whether the outcome needs more than one
-  action; when it is ticked, a project name field appears. The project name
-  defaults to the inbox item's title, existing projects auto-complete, and a
-  new project is created when the name does not match one.
+  become `next` with the edited title. A checkbox asks whether the outcome
+  needs more than one action; when it is ticked, a project name field appears.
+  The project name defaults to the edited title, existing projects
+  auto-complete, and a new project is created when the name does not match one.
 
 ## Next actions panel
 
