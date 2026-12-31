@@ -55,6 +55,44 @@ describe("RoutineEffortForm", () => {
     await waitFor(() => expect(logged).toBe(20));
   });
 
+  it("logs the remaining amount from Done it now", async () => {
+    const user = userEvent.setup();
+    let logged = 0;
+    render(
+      <RoutineEffortForm
+        routine={routine()}
+        busy={false}
+        onLog={(_routine, amount) => {
+          logged = amount;
+          return Promise.resolve();
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Done it now" }));
+
+    await waitFor(() => expect(logged).toBe(20));
+  });
+
+  it("hides Done it now when the cadence is already fulfilled", () => {
+    render(
+      <RoutineEffortForm
+        routine={routine({
+          progress: {
+            ...routine().progress,
+            remaining: 0,
+            complete: true,
+            due: false,
+          },
+        })}
+        busy={false}
+        onLog={() => Promise.resolve()}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Done it now" })).toBeNull();
+  });
+
   it("keeps the action label on one line", () => {
     render(
       <RoutineEffortForm

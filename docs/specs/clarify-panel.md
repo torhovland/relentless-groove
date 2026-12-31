@@ -49,14 +49,16 @@ there is work to show. It lists the work that can be done now:
    first, with a label such as `expired 2 days ago`.
 2. Routines and scheduled tasks together, most overdue or unfulfilled first,
    with a longer rolling window breaking a tie. A routine shows its remaining
-   amount and a minutes field plus a start/stop timer. A scheduled task shows
-   `319% overdue`, or `Done 3 days ago` on its page, and a **Done it now** link.
+   amount, a minutes field, a start/stop timer and a **Done it now** link. A
+   scheduled task shows `319% overdue`, or `Done 3 days ago` on its page, and a
+   **Done it now** link.
 3. A freshly shuffled list of the remaining next actions.
 
-Every task line has a **Done it now** link. A routine line never does; it logs
-minutes or timer effort instead so the cadence progress advances. A scheduled
-task line completes the task. The built-in Review line also links to the review
-page. Fulfilled routines and done scheduled tasks are not next actions.
+Every task line has a **Done it now** link. A routine line's link logs the
+remaining amount so the cadence is fulfilled immediately; the minutes field and
+timer remain for logging less than the full target. A scheduled task line
+completes the task. The built-in Review line also links to the review page.
+Fulfilled routines and done scheduled tasks are not next actions.
 
 ## Data and API
 

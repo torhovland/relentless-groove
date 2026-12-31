@@ -28,7 +28,8 @@ overdue routine's percentage decides when the current window has none. An equal
 share ranks the longer window first, so 15 of 30 minutes over a year is less
 fulfilled than 15 of 30 minutes over a week. Each card shows its schedule,
 current window and progress, and accepts an amount or a start/stop timer;
-stopping the timer logs the elapsed minutes. A fractional minute amount is
+stopping the timer logs the elapsed minutes. The **Done it now** link logs the
+remaining amount so the cadence is fulfilled immediately. A fractional minute amount is
 written as whole minutes and seconds, so `20.5` reads "20 minutes 30 seconds"
 rather than a floating point number. The Clarify panel reuses the same effort
 form for its routine list. A routine's name, amount, interval and period can be
