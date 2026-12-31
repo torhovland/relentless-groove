@@ -9,9 +9,10 @@ import {
   type Task,
 } from "@relentless-groove/shared";
 import { useState } from "react";
-import { useAuth } from "../auth";
+import { useAuth, type AuthState } from "../auth";
 import { requestParsed } from "../fetchAuthed";
 import { parseTags } from "../tasks/TagInput";
+import { usePropDraft } from "../usePropDraft";
 import type { ClarifyActionsProps } from "./ClarifyActions";
 import type { WallClock } from "./clarify";
 
@@ -42,6 +43,35 @@ function requiredEvery(value: string): number {
   return every;
 }
 
+function requiredTitle(value: string): string {
+  const title = value.trim();
+  if (title === "") {
+    throw new Error("Enter a title for the task.");
+  }
+  return title;
+}
+
+async function projectIdForDefer(
+  auth: AuthState,
+  projectList: Project[],
+  typedName: string,
+  taskTitle: string,
+): Promise<number | null> {
+  const name = typedName.trim() === "" ? taskTitle : typedName.trim();
+  const existing = matchingProject(projectList, name);
+  if (existing !== undefined) {
+    return existing.id;
+  }
+  const created = await requestParsed(
+    "/api/projects",
+    auth,
+    projectSchema,
+    "Creating the project",
+    { method: "POST", json: { name } },
+  );
+  return created.id;
+}
+
 /** The clarify panel's local form state and mutations. */
 export function useClarify({
   task,
@@ -64,7 +94,14 @@ export function useClarify({
   const [schedulePeriod, setSchedulePeriod] = useState<RoutinePeriod>("week");
   const [deferTags, setDeferTags] = useState("");
   const [multiAction, setMultiAction] = useState(false);
-  const [projectName, setProjectName] = useState(task?.title ?? "");
+  const title = usePropDraft(
+    task?.title ?? "",
+    (left, right) => left === right,
+  );
+  const projectName = usePropDraft(
+    title.value,
+    (left, right) => left === right,
+  );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   async function perform(action: () => Promise<void>): Promise<void> {
@@ -89,7 +126,10 @@ export function useClarify({
       auth,
       taskSchema,
       "Clarifying the task",
-      { method: "PATCH", json: patch },
+      {
+        method: "PATCH",
+        json: { title: requiredTitle(title.value), ...patch },
+      },
     );
   }
 
@@ -123,7 +163,7 @@ export function useClarify({
       {
         method: "POST",
         json: {
-          title: task.title,
+          title: requiredTitle(title.value),
           cadenceAmount: minutes,
           cadenceUnit: "minutes",
           cadenceEvery: every,
@@ -147,7 +187,7 @@ export function useClarify({
       {
         method: "POST",
         json: {
-          title: task.title,
+          title: requiredTitle(title.value),
           cadenceEvery: every,
           cadencePeriod: schedulePeriod,
         },
@@ -160,22 +200,10 @@ export function useClarify({
     if (task === null) {
       return;
     }
-    let projectId: number | null = null;
-    if (multiAction) {
-      const name = projectName.trim() === "" ? task.title : projectName.trim();
-      const existing = matchingProject(projectList, name);
-      projectId =
-        existing?.id ??
-        (
-          await requestParsed(
-            "/api/projects",
-            auth,
-            projectSchema,
-            "Creating the project",
-            { method: "POST", json: { name } },
-          )
-        ).id;
-    }
+    const taskTitle = requiredTitle(title.value);
+    const projectId = multiAction
+      ? await projectIdForDefer(auth, projectList, projectName.value, taskTitle)
+      : null;
     await patchTask({
       status: "next",
       contexts: parseTags(deferTags),
@@ -210,8 +238,8 @@ export function useClarify({
     setDeferTags,
     multiAction,
     setMultiAction,
-    projectName,
-    setProjectName,
+    projectName: projectName.value,
+    setProjectName: projectName.update,
     onDone: run(() => patchTask({ status: "done" })),
     onIncubate: run(() => patchTask({ status: "someday" })),
     onDelete: () => setConfirmingDelete(true),
@@ -232,6 +260,8 @@ export function useClarify({
 
   return {
     actions,
+    title: title.value,
+    setTitle: title.update,
     busy,
     error,
     confirmingDelete,

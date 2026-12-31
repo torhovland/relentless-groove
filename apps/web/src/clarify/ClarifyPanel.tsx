@@ -2,6 +2,7 @@ import { projectListSchema, type Task } from "@relentless-groove/shared";
 import { Badge } from "../components/Badge";
 import { Card } from "../components/Card";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Input } from "../components/Input";
 import { useApiResource } from "../useApiResource";
 import { oldestInbox } from "./clarify";
 import type { WallClock } from "./clarify";
@@ -51,7 +52,14 @@ export function ClarifyPanel({
       </div>
 
       <div className="flex flex-col gap-1 rounded border bg-inset p-3">
-        <h3 className="text-base font-medium">{task.title}</h3>
+        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+          Title
+          <Input
+            value={clarify.title}
+            disabled={clarify.busy}
+            onChange={(event) => clarify.setTitle(event.target.value)}
+          />
+        </label>
         {task.notes && (
           <p className="text-base whitespace-pre-wrap text-muted-foreground">
             {task.notes}
