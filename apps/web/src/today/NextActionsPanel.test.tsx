@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { Routine, ScheduledTask, Task } from "@relentless-groove/shared";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextActionsPanel } from "./NextActionsPanel";
 
@@ -82,6 +82,7 @@ describe("NextActionsPanel", () => {
   it("shows the expired calendar item, routines and a done-it-now action", async () => {
     const user = userEvent.setup();
     let completed = 0;
+    const logged: Array<{ id: number; amount: number }> = [];
     render(
       <NextActionsPanel
         tasks={[
@@ -111,7 +112,10 @@ describe("NextActionsPanel", () => {
         error={null}
         onComplete={() => (completed += 1)}
         onCompleteScheduled={() => (completed += 10)}
-        onLog={() => Promise.resolve()}
+        onLog={(routine, amount) => {
+          logged.push({ id: routine.id, amount });
+          return Promise.resolve();
+        }}
       />,
     );
 
@@ -129,10 +133,21 @@ describe("NextActionsPanel", () => {
 
     const recurringSection = screen.getByText("Routines and scheduled tasks")
       .parentElement as HTMLElement;
+    const reviewRow = within(recurringSection)
+      .getByText("Review")
+      .closest("li") as HTMLElement;
     await user.click(
-      within(recurringSection).getByRole("button", { name: "Done it now" }),
+      within(reviewRow).getByRole("button", { name: "Done it now" }),
     );
     expect(completed).toBe(10);
+
+    const routineRow = within(recurringSection)
+      .getByText("Small gap")
+      .closest("li") as HTMLElement;
+    await user.click(
+      within(routineRow).getByRole("button", { name: "Done it now" }),
+    );
+    await waitFor(() => expect(logged).toEqual([{ id: 1, amount: 10 }]));
 
     await user.click(
       within(expiredSection).getByRole("button", { name: "Done it now" }),

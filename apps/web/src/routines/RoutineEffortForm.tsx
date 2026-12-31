@@ -58,6 +58,13 @@ export function RoutineEffortForm({
     }
   }
 
+  async function logRemaining(): Promise<void> {
+    if (busy || routine.progress.remaining <= 0) {
+      return;
+    }
+    await onLog(routine, routine.progress.remaining);
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <form
@@ -106,6 +113,18 @@ export function RoutineEffortForm({
           >
             {formatElapsed(elapsed)}
           </span>
+        )}
+        {routine.progress.remaining > 0 && (
+          <Button
+            type="button"
+            variant="linkStrong"
+            size="sm"
+            className="ml-auto whitespace-nowrap"
+            disabled={busy}
+            onClick={() => void logRemaining()}
+          >
+            Done it now
+          </Button>
         )}
       </div>
     </div>
