@@ -188,6 +188,8 @@ export const routines = pgTable(
       .notNull()
       .default("week"),
     active: boolean("active").notNull().default(true),
+    // Server-started timer shared across devices; null while stopped.
+    timerStartedAt: timestamp("timer_started_at", { withTimezone: true }),
     ...timestamps,
   },
   (table) => [

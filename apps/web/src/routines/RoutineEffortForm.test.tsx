@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
 import type { Routine } from "@relentless-groove/shared";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,6 +16,7 @@ function routine(overrides: Partial<Routine> = {}): Routine {
     areaId: null,
     projectId: null,
     active: true,
+    timerStartedAt: null,
     progress: {
       periodStart: "2026-11-23",
       periodEnd: "2026-11-29",
@@ -34,6 +35,10 @@ function routine(overrides: Partial<Routine> = {}): Routine {
 }
 
 describe("RoutineEffortForm", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
   it("names the unit in the field label and logs the typed amount", async () => {
     const user = userEvent.setup();
     let logged = 0;
@@ -91,6 +96,50 @@ describe("RoutineEffortForm", () => {
     );
 
     expect(screen.queryByRole("button", { name: "Done it now" })).toBeNull();
+  });
+
+  it("shows a server-started timer and stops it through the server", async () => {
+    setSystemTime(new Date("2026-11-27T09:01:00.000Z"));
+    const user = userEvent.setup();
+    let stopped = 0;
+    render(
+      <RoutineEffortForm
+        routine={routine({ timerStartedAt: "2026-11-27T09:00:00.000Z" })}
+        busy={false}
+        onLog={() => Promise.resolve()}
+        onStartTimer={() => Promise.resolve()}
+        onStopTimer={() => {
+          stopped += 1;
+          return Promise.resolve();
+        }}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Stop timer" })).toBeDefined();
+    expect(screen.getByText("01:00")).toBeDefined();
+
+    await user.click(screen.getByRole("button", { name: "Stop timer" }));
+    await waitFor(() => expect(stopped).toBe(1));
+  });
+
+  it("starts the shared timer through the server callback", async () => {
+    const user = userEvent.setup();
+    let started = 0;
+    render(
+      <RoutineEffortForm
+        routine={routine()}
+        busy={false}
+        onLog={() => Promise.resolve()}
+        onStartTimer={() => {
+          started += 1;
+          return Promise.resolve();
+        }}
+        onStopTimer={() => Promise.resolve()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Start timer" }));
+    await waitFor(() => expect(started).toBe(1));
   });
 
   it("keeps the action label on one line", () => {

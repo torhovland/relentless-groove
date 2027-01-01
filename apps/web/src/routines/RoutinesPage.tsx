@@ -36,6 +36,8 @@ interface RoutineCardProps {
   projects: Project[];
   busy: boolean;
   onLog: (routine: Routine, amount: number) => Promise<void>;
+  onStartTimer: (routine: Routine) => Promise<void>;
+  onStopTimer: (routine: Routine) => Promise<void>;
   onToggle: (routine: Routine) => void;
   onUpdate: (routine: Routine, update: RoutineUpdate) => Promise<void>;
   onDelete: (routine: Routine) => void;
@@ -47,6 +49,8 @@ function RoutineCard({
   projects,
   busy,
   onLog,
+  onStartTimer,
+  onStopTimer,
   onToggle,
   onUpdate,
   onDelete,
@@ -129,7 +133,13 @@ function RoutineCard({
           onCancel={() => setEditing(false)}
         />
       ) : (
-        <RoutineEffortForm routine={routine} busy={busy} onLog={onLog} />
+        <RoutineEffortForm
+          routine={routine}
+          busy={busy}
+          onLog={onLog}
+          onStartTimer={onStartTimer}
+          onStopTimer={onStopTimer}
+        />
       )}
 
       <div className="flex flex-wrap gap-2">
@@ -192,6 +202,7 @@ export function RoutinesPage() {
     `/api/routines?date=${today}`,
     routineListSchema,
     "Loading routines",
+    { pollIntervalMs: 5_000 },
   );
   const areas = useApiResource("/api/areas", areaListSchema, "Loading areas");
   const projects = useApiResource(
@@ -204,6 +215,18 @@ export function RoutinesPage() {
   const areaList = areas.data?.areas ?? [];
   const projectList = projects.data?.projects ?? [];
 
+  function replaceRoutine(next: Routine): void {
+    routines.setData((current) =>
+      current === null
+        ? current
+        : {
+            routines: current.routines.map((entry) =>
+              entry.id === next.id ? next : entry,
+            ),
+          },
+    );
+  }
+
   async function logEffort(routine: Routine, amount: number): Promise<void> {
     setBusyId(routine.id);
     try {
@@ -215,6 +238,25 @@ export function RoutinesPage() {
         { method: "POST", json: { amount } },
       );
       routines.reload();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function changeTimer(
+    routine: Routine,
+    action: "start" | "stop",
+  ): Promise<void> {
+    setBusyId(routine.id);
+    try {
+      const updated = await requestParsed(
+        `/api/routines/${routine.id}/timer/${action}?date=${today}`,
+        auth,
+        routineSchema,
+        action === "start" ? "Starting the timer" : "Stopping the timer",
+        { method: "POST" },
+      );
+      replaceRoutine(updated);
     } finally {
       setBusyId(null);
     }
@@ -297,6 +339,8 @@ export function RoutinesPage() {
           projects={projectList}
           busy={busyId === routine.id}
           onLog={logEffort}
+          onStartTimer={(entry) => changeTimer(entry, "start")}
+          onStopTimer={(entry) => changeTimer(entry, "stop")}
           onToggle={(entry) => void toggle(entry)}
           onUpdate={update}
           onDelete={(entry) => void remove(entry)}

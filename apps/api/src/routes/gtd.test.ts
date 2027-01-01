@@ -1,4 +1,11 @@
-import { beforeAll, describe, expect, it } from "bun:test";
+import {
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  setSystemTime,
+} from "bun:test";
 import type { UserRole } from "@relentless-groove/shared";
 import type { AuthProvider } from "../auth/provider.js";
 import { createApp } from "../index.js";
@@ -176,6 +183,97 @@ describe("routines", () => {
     const logs = await request(`/api/routines/${routine.id}/logs`);
     const logsBody = (await logs.json()) as { logs: unknown[] };
     expect(logsBody.logs).toHaveLength(2);
+  });
+});
+
+describe("routine timers", () => {
+  afterEach(() => {
+    setSystemTime();
+  });
+
+  it("shares a timer across requests and logs elapsed minutes once", async () => {
+    setSystemTime(new Date("2026-11-27T09:00:00.000Z"));
+    const created = await request("/api/routines?date=2026-11-27", {
+      method: "POST",
+      body: JSON.stringify({
+        title: "Practice piano",
+        cadenceAmount: 30,
+        cadenceUnit: "minutes",
+        cadencePeriod: "week",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const routine = (await created.json()) as { id: number };
+
+    const started = await request(
+      `/api/routines/${routine.id}/timer/start?date=2026-11-27`,
+      { method: "POST" },
+    );
+    expect(started.status).toBe(200);
+    const startedBody = (await started.json()) as {
+      timerStartedAt: string | null;
+    };
+    expect(startedBody.timerStartedAt).toBe("2026-11-27T09:00:00.000Z");
+
+    setSystemTime(new Date("2026-11-27T09:05:00.000Z"));
+    const restarted = await request(
+      `/api/routines/${routine.id}/timer/start?date=2026-11-27`,
+      { method: "POST" },
+    );
+    const restartedBody = (await restarted.json()) as {
+      timerStartedAt: string | null;
+    };
+    expect(restartedBody.timerStartedAt).toBe("2026-11-27T09:00:00.000Z");
+
+    const listed = await request("/api/routines?date=2026-11-27");
+    const listBody = (await listed.json()) as {
+      routines: Array<{ id: number; timerStartedAt: string | null }>;
+    };
+    expect(
+      listBody.routines.find((entry) => entry.id === routine.id)
+        ?.timerStartedAt,
+    ).toBe("2026-11-27T09:00:00.000Z");
+
+    setSystemTime(new Date("2026-11-27T09:10:00.000Z"));
+    const stopped = await request(
+      `/api/routines/${routine.id}/timer/stop?date=2026-11-27`,
+      { method: "POST" },
+    );
+    expect(stopped.status).toBe(200);
+    const stoppedBody = (await stopped.json()) as {
+      timerStartedAt: string | null;
+      progress: { amount: number };
+    };
+    expect(stoppedBody.timerStartedAt).toBeNull();
+    expect(stoppedBody.progress.amount).toBe(10);
+
+    const stoppedAgain = await request(
+      `/api/routines/${routine.id}/timer/stop?date=2026-11-27`,
+      { method: "POST" },
+    );
+    const stoppedAgainBody = (await stoppedAgain.json()) as {
+      progress: { amount: number };
+    };
+    expect(stoppedAgainBody.progress.amount).toBe(10);
+
+    const logs = await request(`/api/routines/${routine.id}/logs`);
+    const logsBody = (await logs.json()) as {
+      logs: Array<{ amount: number; date: string }>;
+    };
+    expect(logsBody.logs).toHaveLength(1);
+    expect(logsBody.logs[0]?.amount).toBe(10);
+    expect(logsBody.logs[0]?.date).toBe("2026-11-27");
+  });
+
+  it("returns 404 when the routine does not exist", async () => {
+    const started = await request("/api/routines/999/timer/start", {
+      method: "POST",
+    });
+    expect(started.status).toBe(404);
+    const stopped = await request("/api/routines/999/timer/stop", {
+      method: "POST",
+    });
+    expect(stopped.status).toBe(404);
   });
 });
 

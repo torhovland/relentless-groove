@@ -1,4 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  setSystemTime,
+} from "bun:test";
 import { sql } from "drizzle-orm";
 import type {
   AreaStore,
@@ -112,6 +119,42 @@ describe("database stores", () => {
     expect(stored?.progress.complete).toBe(true);
 
     expect(await routines.listLogs(user.id, routine.id)).toHaveLength(2);
+  });
+
+  it("shares a routine timer and logs its elapsed time on stop", async () => {
+    const user = await users.ensureUser("auth0|timer-user");
+    const routine = await routines.create(
+      user.id,
+      {
+        title: "Practice piano",
+        cadenceAmount: 30,
+        cadenceUnit: "minutes",
+        cadenceEvery: 1,
+        cadencePeriod: "week",
+      },
+      "2026-11-27",
+    );
+
+    try {
+      setSystemTime(new Date("2026-11-27T09:00:00.000Z"));
+      const started = await routines.startTimer(
+        user.id,
+        routine.id,
+        "2026-11-27",
+      );
+      expect(started?.timerStartedAt).toBe("2026-11-27T09:00:00.000Z");
+      setSystemTime(new Date("2026-11-27T09:10:00.000Z"));
+      const stopped = await routines.stopTimer(
+        user.id,
+        routine.id,
+        "2026-11-27",
+      );
+      expect(stopped?.timerStartedAt).toBeNull();
+      expect(stopped?.progress.amount).toBe(10);
+    } finally {
+      setSystemTime();
+    }
+    expect(await routines.listLogs(user.id, routine.id)).toHaveLength(1);
   });
 
   it("cascades an account deletion through its rows", async () => {

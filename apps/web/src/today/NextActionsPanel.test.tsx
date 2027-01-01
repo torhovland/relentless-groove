@@ -39,6 +39,7 @@ function routine(overrides: Partial<Routine> = {}): Routine {
     areaId: null,
     projectId: null,
     active: true,
+    timerStartedAt: null,
     progress: {
       periodStart: "2026-11-23",
       periodEnd: "2026-11-29",

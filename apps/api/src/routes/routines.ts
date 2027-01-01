@@ -88,5 +88,31 @@ export function createRoutinesRoute(store: RoutineStore): Hono {
       return logs === null
         ? notFound(c, "Routine not found")
         : c.json({ logs });
-    });
+    })
+    .post(
+      "/:id/timer/start",
+      zValidator("param", idParamSchema),
+      zValidator("query", dateQuerySchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        const today = requestedDate(c.req.valid("query").date);
+        const routine = await store.startTimer(getUser(c).id, id, today);
+        return routine === null
+          ? notFound(c, "Routine not found")
+          : c.json(routine);
+      },
+    )
+    .post(
+      "/:id/timer/stop",
+      zValidator("param", idParamSchema),
+      zValidator("query", dateQuerySchema),
+      async (c) => {
+        const { id } = c.req.valid("param");
+        const today = requestedDate(c.req.valid("query").date);
+        const routine = await store.stopTimer(getUser(c).id, id, today);
+        return routine === null
+          ? notFound(c, "Routine not found")
+          : c.json(routine);
+      },
+    );
 }

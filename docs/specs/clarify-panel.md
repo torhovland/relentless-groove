@@ -48,7 +48,9 @@ there is work to show. It lists the work that can be done now:
    first, with a label such as `expired 2 days ago`.
 2. Routines and scheduled tasks together, most overdue or unfulfilled first,
    with a longer rolling window breaking a tie. A routine shows its remaining
-   amount, a minutes field, a start/stop timer and a **Done it now** link. A
+   amount, a minutes field, the shared start/stop timer and a **Done it now**
+   link. The timer persists on the server and is shared across devices; see
+   `docs/specs/routine-timers.md`. A
    scheduled task shows `319% overdue`, or `Done 3 days ago` on its page, and a
    **Done it now** link.
 3. A freshly shuffled list of the remaining next actions.

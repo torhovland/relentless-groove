@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { db } from "../db/index.js";
+import type { Routine } from "@relentless-groove/shared";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { db, type DbExecutor } from "../db/index.js";
 import {
   areas,
   projects,
@@ -31,6 +32,29 @@ import type {
   TaskFilter,
   TaskStore,
 } from "./stores.js";
+import { timerElapsedMinutes } from "./timer.js";
+
+/** Reads one owned routine with its logs, or null when it does not exist. */
+async function loadRoutine(
+  executor: DbExecutor,
+  userId: number,
+  routineId: number,
+  today: string,
+): Promise<Routine | null> {
+  const [row] = await executor
+    .select()
+    .from(routines)
+    .where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+    .limit(1);
+  if (!row) {
+    return null;
+  }
+  const logs = await executor
+    .select()
+    .from(routineLogs)
+    .where(eq(routineLogs.routineId, routineId));
+  return toRoutine(row, logs, today);
+}
 
 /**
  * The tag list a task write means. A client that predates multiple tags sends
@@ -385,6 +409,68 @@ export const dbRoutineStore: RoutineStore = {
       )
       .orderBy(desc(routineLogs.date), desc(routineLogs.id));
     return rows.map(toRoutineLog);
+  },
+
+  async startTimer(userId, routineId, today) {
+    const now = new Date();
+    const [row] = await db
+      .update(routines)
+      .set({ timerStartedAt: now, updatedAt: now })
+      .where(
+        and(
+          eq(routines.id, routineId),
+          eq(routines.userId, userId),
+          isNull(routines.timerStartedAt),
+        ),
+      )
+      .returning();
+    if (!row) {
+      return loadRoutine(db, userId, routineId, today);
+    }
+    const logs = await db
+      .select()
+      .from(routineLogs)
+      .where(eq(routineLogs.routineId, routineId));
+    return toRoutine(row, logs, today);
+  },
+
+  async stopTimer(userId, routineId, today) {
+    const now = new Date();
+    const stopped = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .select()
+        .from(routines)
+        .where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+        .for("update")
+        .limit(1);
+      if (!row || row.timerStartedAt === null) {
+        return null;
+      }
+      const [cleared] = await tx
+        .update(routines)
+        .set({ timerStartedAt: null, updatedAt: now })
+        .where(and(eq(routines.id, routineId), eq(routines.userId, userId)))
+        .returning();
+      if (!cleared) {
+        return null;
+      }
+      const minutes = timerElapsedMinutes(row.timerStartedAt, now);
+      if (minutes > 0) {
+        await tx.insert(routineLogs).values({
+          userId,
+          routineId,
+          date: today,
+          amount: minutes,
+          note: null,
+        });
+      }
+      const logs = await tx
+        .select()
+        .from(routineLogs)
+        .where(eq(routineLogs.routineId, routineId));
+      return toRoutine(cleared, logs, today);
+    });
+    return stopped ?? loadRoutine(db, userId, routineId, today);
   },
 };
 

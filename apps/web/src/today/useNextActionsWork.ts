@@ -1,5 +1,6 @@
 import {
   routineLogSchema,
+  routineSchema,
   scheduledTaskCompletionSchema,
   taskSchema,
   type Routine,
@@ -56,6 +57,26 @@ export function useNextActionsWork({ date, onChanged }: Options) {
           routineLogSchema,
           "Logging the effort",
           { method: "POST", json: { amount } },
+        ),
+      ),
+    startTimer: (routine: Routine) =>
+      perform(() =>
+        requestParsed(
+          `/api/routines/${routine.id}/timer/start?date=${date}`,
+          auth,
+          routineSchema,
+          "Starting the timer",
+          { method: "POST" },
+        ),
+      ),
+    stopTimer: (routine: Routine) =>
+      perform(() =>
+        requestParsed(
+          `/api/routines/${routine.id}/timer/stop?date=${date}`,
+          auth,
+          routineSchema,
+          "Stopping the timer",
+          { method: "POST" },
         ),
       ),
     completeScheduled: (task: ScheduledTask) => {

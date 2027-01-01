@@ -7,6 +7,8 @@ export interface RoutineEffortFormProps {
   routine: Routine;
   busy: boolean;
   onLog: (routine: Routine, amount: number) => Promise<void>;
+  onStartTimer?: ((routine: Routine) => Promise<void>) | undefined;
+  onStopTimer?: ((routine: Routine) => Promise<void>) | undefined;
 }
 
 function formatElapsed(milliseconds: number): string {
@@ -21,21 +23,34 @@ export function RoutineEffortForm({
   routine,
   busy,
   onLog,
+  onStartTimer,
+  onStopTimer,
 }: RoutineEffortFormProps) {
   const [amount, setAmount] = useState("");
-  const [startedAt, setStartedAt] = useState<number | null>(null);
-  const [elapsed, setElapsed] = useState(0);
+  const [localStartedAt, setLocalStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const parsed = Number(amount);
+  const storedStartedAt =
+    routine.timerStartedAt === null || routine.timerStartedAt === undefined
+      ? null
+      : Date.parse(routine.timerStartedAt);
+  const serverStartedAt =
+    storedStartedAt !== null && Number.isFinite(storedStartedAt)
+      ? storedStartedAt
+      : null;
+  const startedAt = serverStartedAt ?? localStartedAt;
 
   useEffect(() => {
     if (startedAt === null) {
       return;
     }
-    const tick = () => setElapsed(Date.now() - startedAt);
+    const tick = () => setNow(Date.now());
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
   }, [startedAt]);
+
+  const elapsed = startedAt === null ? 0 : Math.max(0, now - startedAt);
 
   async function logAmount(event: React.FormEvent): Promise<void> {
     event.preventDefault();
@@ -46,16 +61,31 @@ export function RoutineEffortForm({
     setAmount("");
   }
 
-  async function stopTimer(): Promise<void> {
-    if (startedAt === null) {
+  async function toggleTimer(): Promise<void> {
+    if (busy) {
       return;
     }
-    const minutes = Math.round(((Date.now() - startedAt) / 60_000) * 100) / 100;
-    setStartedAt(null);
-    setElapsed(0);
-    if (minutes > 0) {
-      await onLog(routine, minutes);
+    if (startedAt !== null) {
+      if (onStopTimer !== undefined) {
+        await onStopTimer(routine);
+        return;
+      }
+      if (localStartedAt !== null) {
+        const minutes =
+          Math.round(((Date.now() - localStartedAt) / 60_000) * 100) / 100;
+        setLocalStartedAt(null);
+        if (minutes > 0) {
+          await onLog(routine, minutes);
+        }
+      }
+      return;
     }
+    if (onStartTimer !== undefined) {
+      await onStartTimer(routine);
+      return;
+    }
+    setLocalStartedAt(Date.now());
+    setNow(Date.now());
   }
 
   async function logRemaining(): Promise<void> {
@@ -100,9 +130,7 @@ export function RoutineEffortForm({
           size="sm"
           className="whitespace-nowrap"
           disabled={busy}
-          onClick={() =>
-            startedAt === null ? setStartedAt(Date.now()) : void stopTimer()
-          }
+          onClick={() => void toggleTimer()}
         >
           {startedAt === null ? "Start timer" : "Stop timer"}
         </Button>

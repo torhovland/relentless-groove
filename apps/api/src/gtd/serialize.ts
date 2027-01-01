@@ -146,6 +146,7 @@ export function toRoutine(
     areaId: row.areaId,
     projectId: row.projectId,
     active: row.active,
+    timerStartedAt: row.timerStartedAt?.toISOString() ?? null,
     progress: routineProgress(row, logs, today),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
