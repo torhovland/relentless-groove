@@ -1,4 +1,4 @@
-import type { Project, RoutinePeriod } from "@relentless-groove/shared";
+import type { RoutinePeriod } from "@relentless-groove/shared";
 import { useId } from "react";
 import { Button } from "../components/Button";
 import { Input } from "../components/Input";
@@ -11,7 +11,6 @@ export interface ClarifyActionsProps {
   busy: boolean;
   delegates: string[];
   contextTags: string[];
-  projects: Project[];
   delegateName: string;
   setDelegateName: (value: string) => void;
   calendarDate: string;
@@ -32,8 +31,6 @@ export interface ClarifyActionsProps {
   setDeferTags: (value: string) => void;
   multiAction: boolean;
   setMultiAction: (value: boolean) => void;
-  projectName: string;
-  setProjectName: (value: string) => void;
   onDone: () => void;
   onIncubate: () => void;
   onDelete: () => void;
@@ -325,29 +322,21 @@ function TaskOutcomes({
 function DeferOutcome({
   busy,
   contextTags,
-  projects,
   deferTags,
   setDeferTags,
   multiAction,
   setMultiAction,
-  projectName,
-  setProjectName,
   onDefer,
 }: Pick<
   ClarifyActionsProps,
   | "busy"
   | "contextTags"
-  | "projects"
   | "deferTags"
   | "setDeferTags"
   | "multiAction"
   | "setMultiAction"
-  | "projectName"
-  | "setProjectName"
   | "onDefer"
 >) {
-  const projectListId = useId();
-
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
@@ -368,23 +357,6 @@ function DeferOutcome({
         />
         This takes more than one action
       </label>
-      {multiAction && (
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Project
-          <Input
-            list={projectListId}
-            value={projectName}
-            disabled={busy}
-            onChange={(event) => setProjectName(event.target.value)}
-            size="sm"
-          />
-          <datalist id={projectListId}>
-            {projects.map((project) => (
-              <option key={project.id} value={project.name} />
-            ))}
-          </datalist>
-        </label>
-      )}
       <Button
         type="button"
         variant="secondary"
