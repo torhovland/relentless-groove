@@ -54,10 +54,8 @@ function requiredTitle(value: string): string {
 async function projectIdForDefer(
   auth: AuthState,
   projectList: Project[],
-  typedName: string,
-  taskTitle: string,
+  name: string,
 ): Promise<number | null> {
-  const name = typedName.trim() === "" ? taskTitle : typedName.trim();
   const existing = matchingProject(projectList, name);
   if (existing !== undefined) {
     return existing.id;
@@ -96,10 +94,6 @@ export function useClarify({
   const [multiAction, setMultiAction] = useState(false);
   const title = usePropDraft(
     task?.title ?? "",
-    (left, right) => left === right,
-  );
-  const projectName = usePropDraft(
-    title.value,
     (left, right) => left === right,
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -202,7 +196,7 @@ export function useClarify({
     }
     const taskTitle = requiredTitle(title.value);
     const projectId = multiAction
-      ? await projectIdForDefer(auth, projectList, projectName.value, taskTitle)
+      ? await projectIdForDefer(auth, projectList, taskTitle)
       : null;
     await patchTask({
       status: "next",
@@ -217,7 +211,6 @@ export function useClarify({
     busy,
     delegates,
     contextTags,
-    projects: projectList,
     delegateName,
     setDelegateName,
     calendarDate,
@@ -238,8 +231,6 @@ export function useClarify({
     setDeferTags,
     multiAction,
     setMultiAction,
-    projectName: projectName.value,
-    setProjectName: projectName.update,
     onDone: run(() => patchTask({ status: "done" })),
     onIncubate: run(() => patchTask({ status: "someday" })),
     onDelete: () => setConfirmingDelete(true),

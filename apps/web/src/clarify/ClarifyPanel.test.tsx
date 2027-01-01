@@ -146,12 +146,7 @@ describe("ClarifyPanel", () => {
       await user.click(
         screen.getByLabelText("This takes more than one action"),
       );
-
-      const projectField = screen.getByLabelText("Project");
-      if (!(projectField instanceof HTMLInputElement)) {
-        throw new Error("Expected a project input.");
-      }
-      expect(projectField.value).toBe("Plan the trip");
+      expect(screen.queryByLabelText("Project")).toBeNull();
 
       await user.click(screen.getByRole("button", { name: "Defer" }));
 

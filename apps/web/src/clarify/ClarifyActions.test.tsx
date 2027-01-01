@@ -6,7 +6,6 @@ const props: ClarifyActionsProps = {
   busy: false,
   delegates: [],
   contextTags: [],
-  projects: [],
   delegateName: "",
   setDelegateName: () => undefined,
   calendarDate: "2026-11-29",
@@ -27,8 +26,6 @@ const props: ClarifyActionsProps = {
   setDeferTags: () => undefined,
   multiAction: false,
   setMultiAction: () => undefined,
-  projectName: "",
-  setProjectName: () => undefined,
   onDone: () => undefined,
   onIncubate: () => undefined,
   onDelete: () => undefined,
@@ -55,5 +52,11 @@ describe("ClarifyActions", () => {
     expect(screen.queryByText("Minutes")).toBeNull();
     expect(screen.queryByText("Every")).toBeNull();
     expect(screen.queryByText("Period")).toBeNull();
+  });
+
+  it("does not ask for a project name when the outcome takes more than one action", () => {
+    render(<ClarifyActions {...props} multiAction />);
+
+    expect(screen.queryByLabelText("Project")).toBeNull();
   });
 });

@@ -36,9 +36,8 @@ it. An empty title is rejected when an outcome is chosen.
 - **Defer**, with optional context tags. Tags are free text, so a new tag is
   created by typing it, and tags already used auto-complete. Deferred items
   become `next` with the edited title. A checkbox asks whether the outcome
-  needs more than one action; when it is ticked, a project name field appears.
-  The project name defaults to the edited title, existing projects
-  auto-complete, and a new project is created when the name does not match one.
+  needs more than one action; when it is ticked, the edited title is used as the
+  project name, matching an existing project by name or creating a new one.
 
 ## Next actions panel
 
