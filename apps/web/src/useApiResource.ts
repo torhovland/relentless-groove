@@ -27,6 +27,11 @@ export interface ApiResourceOptions {
    * flight. Omit it for a background load with no page-level spinner.
    */
   statusSource?: string;
+  /**
+   * Refetch in the background this many milliseconds after the last load
+   * while the page is visible, and again whenever the tab becomes visible.
+   */
+  pollIntervalMs?: number | undefined;
 }
 
 export interface ApiResourceState<T> {
@@ -67,15 +72,16 @@ export function useApiResource<T>(
     },
     [auth, path, schema, action],
   );
-  return useResourceState(auth, path, load, options.statusSource);
+  return useResourceState(auth, path, load, options);
 }
 
 function useResourceState<T>(
   auth: AuthState,
   key: string | null,
   load: (signal: AbortSignal) => Promise<T>,
-  statusSource: string | undefined,
+  options: ApiResourceOptions,
 ): ApiResourceState<T> {
+  const { statusSource, pollIntervalMs } = options;
   const { setStatus } = useAppStatus();
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,6 +128,23 @@ function useResourceState<T>(
       });
     return () => controller.abort();
   }, [auth, key, reloadKey]);
+
+  useEffect(() => {
+    if (key === null || !auth.isAuthenticated || pollIntervalMs === undefined) {
+      return;
+    }
+    const refresh = () => {
+      if (document.visibilityState === "visible") {
+        setReloadKey((value) => value + 1);
+      }
+    };
+    const interval = window.setInterval(refresh, pollIntervalMs);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [auth, key, pollIntervalMs]);
 
   const reload = useCallback(() => {
     setReloadKey((value) => value + 1);

@@ -66,6 +66,8 @@ export interface NextActionsPanelProps {
   onComplete: (task: Task) => void;
   onCompleteScheduled: (task: ScheduledTask) => void;
   onLog: (routine: Routine, amount: number) => Promise<void>;
+  onStartTimer?: ((routine: Routine) => Promise<void>) | undefined;
+  onStopTimer?: ((routine: Routine) => Promise<void>) | undefined;
 }
 
 /**
@@ -83,6 +85,8 @@ export function NextActionsPanel({
   onComplete,
   onCompleteScheduled,
   onLog,
+  onStartTimer,
+  onStopTimer,
 }: NextActionsPanelProps) {
   const navigate = useNavigate();
   const { expired, random } = useMemo(() => {
@@ -170,6 +174,8 @@ export function NextActionsPanel({
                     routine={item.routine}
                     busy={busy}
                     onLog={onLog}
+                    onStartTimer={onStartTimer}
+                    onStopTimer={onStopTimer}
                   />
                 </li>
               ) : (

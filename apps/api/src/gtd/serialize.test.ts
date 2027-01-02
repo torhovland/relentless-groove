@@ -15,6 +15,7 @@ function routine(overrides: Partial<RoutineRow> = {}): RoutineRow {
     cadenceEvery: 1,
     cadencePeriod: "week",
     active: true,
+    timerStartedAt: null,
     createdAt: new Date("2026-11-01T00:00:00Z"),
     updatedAt: new Date("2026-11-01T00:00:00Z"),
     ...overrides,
@@ -22,6 +23,17 @@ function routine(overrides: Partial<RoutineRow> = {}): RoutineRow {
 }
 
 describe("toRoutine", () => {
+  it("carries the server timer start as an ISO timestamp or null", () => {
+    expect(toRoutine(routine(), [], "2026-11-27").timerStartedAt).toBeNull();
+    expect(
+      toRoutine(
+        routine({ timerStartedAt: new Date("2026-11-27T09:00:00.000Z") }),
+        [],
+        "2026-11-27",
+      ).timerStartedAt,
+    ).toBe("2026-11-27T09:00:00.000Z");
+  });
+
   it("sums only the logs inside the rolling week", () => {
     const parsed = toRoutine(
       routine(),

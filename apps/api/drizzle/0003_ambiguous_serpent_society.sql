@@ -1,0 +1,1 @@
+ALTER TABLE "routines" ADD COLUMN "timer_started_at" timestamp with time zone;

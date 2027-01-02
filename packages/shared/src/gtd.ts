@@ -221,6 +221,8 @@ export const routineSchema = z.object({
   areaId: idSchema.nullable(),
   projectId: idSchema.nullable(),
   active: z.boolean(),
+  /** When the shared routine timer was started, or null while it is stopped. */
+  timerStartedAt: z.string().datetime().nullable(),
   progress: routineProgressSchema,
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),

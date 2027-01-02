@@ -71,6 +71,16 @@ export interface RoutineStore {
     today: string,
   ): Promise<RoutineLog | null>;
   listLogs(userId: number, routineId: number): Promise<RoutineLog[] | null>;
+  startTimer(
+    userId: number,
+    routineId: number,
+    today: string,
+  ): Promise<Routine | null>;
+  stopTimer(
+    userId: number,
+    routineId: number,
+    today: string,
+  ): Promise<Routine | null>;
 }
 
 /** The outcome of deleting a scheduled task, whose built-in row is protected. */

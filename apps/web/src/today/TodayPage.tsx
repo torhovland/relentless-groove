@@ -24,6 +24,7 @@ export function TodayPage() {
     `/api/dashboard?date=${today}`,
     dashboardSchema,
     "Loading today",
+    { pollIntervalMs: 5_000 },
   );
   const work = useNextActionsWork({ date: today, onChanged: reload });
 
@@ -70,6 +71,8 @@ export function TodayPage() {
         onComplete={work.complete}
         onCompleteScheduled={work.completeScheduled}
         onLog={work.log}
+        onStartTimer={work.startTimer}
+        onStopTimer={work.stopTimer}
       />
 
       <div className="grid gap-4 sm:grid-cols-3">

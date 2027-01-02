@@ -31,6 +31,7 @@ import type {
   TaskFilter,
   TaskStore,
 } from "../gtd/stores.js";
+import { timerElapsedMinutes } from "../gtd/timer.js";
 
 const NOW = "2026-11-27T09:00:00.000Z";
 
@@ -249,6 +250,7 @@ export function memoryRoutineStore(): RoutineStore {
         areaId: input.areaId ?? null,
         projectId: input.projectId ?? null,
         active: input.active ?? true,
+        timerStartedAt: null,
         progress: {
           periodStart: today,
           periodEnd: today,
@@ -319,6 +321,43 @@ export function memoryRoutineStore(): RoutineStore {
           ? logs.filter((log) => log.routineId === routineId)
           : null,
       ),
+    startTimer: (_userId, routineId, today) => {
+      const routine = rows.find((row) => row.id === routineId);
+      if (!routine) return Promise.resolve(null);
+      if (routine.timerStartedAt === null) {
+        routine.timerStartedAt = new Date().toISOString();
+      }
+      return Promise.resolve({
+        ...routine,
+        progress: progress(routine, today),
+      });
+    },
+    stopTimer: (_userId, routineId, today) => {
+      const routine = rows.find((row) => row.id === routineId);
+      if (!routine) return Promise.resolve(null);
+      if (routine.timerStartedAt !== null) {
+        const now = new Date();
+        const minutes = timerElapsedMinutes(
+          new Date(routine.timerStartedAt),
+          now,
+        );
+        routine.timerStartedAt = null;
+        if (minutes > 0) {
+          logs.push({
+            id: nextId(logs),
+            routineId,
+            date: today,
+            amount: minutes,
+            note: null,
+            createdAt: now.toISOString(),
+          });
+        }
+      }
+      return Promise.resolve({
+        ...routine,
+        progress: progress(routine, today),
+      });
+    },
   };
 }
 
